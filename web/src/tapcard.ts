@@ -66,11 +66,11 @@ export function placeText(place: NearestPlace | null, onLand = false): string | 
   return `${formatDistance(place.distanceM)} fra ${name}`;
 }
 
-/** The traffic light in a few words. Green always says it is no guarantee. */
+/** The traffic light in a few words. Every level says it is no guarantee:
+ * green above all, but yellow and red too, so no colour reads as a promise. */
 export function verdictText(state: VerdictState): string {
   if (state === "pending") return "Vurderer risiko…";
-  if (state === "green") return `${LEVEL_TEXT.green.title} · ingen garanti`;
-  return LEVEL_TEXT[state].title;
+  return `${LEVEL_TEXT[state].title} · ingen garanti`;
 }
 
 export function summarizeFinds(docs: readonly SpeciesDoc[], pin: [number, number]): FindsSummary {

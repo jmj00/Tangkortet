@@ -61,6 +61,13 @@ export const COAST_ROWS = 4;
 export const DISCLAIMER =
   "Kort og varslinger er værktøjer til at identificere potentielle risici – ikke en garanti for, at en lokalitet eller den indsamlede tang er fri for forurening.";
 
+/** The disclaimer as one quiet line under the traffic light (every level and
+ * while it is pending): in view together with the verdict without scrolling,
+ * on the phone's half sheet and at the top of the sidebar. */
+function verdictDisclaimer(): HTMLElement {
+  return h("p", { class: "disclaimer verdict__disclaimer" }, DISCLAIMER);
+}
+
 export interface RiskPanelHooks {
   onItems(pin: [number, number], radiusM: number, items: RiskItem[]): void;
   onFocus(item: RiskItem): void;
@@ -263,8 +270,8 @@ export class RiskPanel {
     const keepFocus = this.focusCoast || document.activeElement?.closest?.("#coast-card") != null;
     if (this.focusCoast && this.coast !== "loading") this.focusCoast = false;
     this.root.replaceChildren(
+      // the safety line is inside the verdict card, so it is in view with it
       this.verdictCard(),
-      h("p", { class: "disclaimer" }, DISCLAIMER),
       ...(coast ? [coast] : []),
       this.rainCard(),
       this.windCard(),
@@ -341,7 +348,12 @@ export class RiskPanel {
     );
     if (!settled) {
       this.emitVerdict("pending");
-      return h("section", { class: "verdict verdict--pending" }, h("p", {}, "Vurderer…"));
+      return h(
+        "section",
+        { class: "verdict verdict--pending" },
+        h("p", {}, "Vurderer…"),
+        verdictDisclaimer(),
+      );
     }
     const soil = this.soil as LiveResult<SoilSite> | "error";
     const rain = this.rain as RainSummary | null | "error";
@@ -363,6 +375,7 @@ export class RiskPanel {
         h("span", { class: "verdict__light", "aria-hidden": "true" }),
         h("div", {}, h("h3", {}, text.title), h("p", {}, text.text)),
       ),
+      verdictDisclaimer(),
       verdict.reasons.length
         ? h(
             "ul",

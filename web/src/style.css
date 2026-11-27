@@ -409,6 +409,14 @@ button.primary {
   font-size: 0.88rem;
 }
 
+/* The disclaimer as one quiet line right under the verdict (riskpanel.ts),
+   so it is in view together with it after every landing. */
+.verdict__disclaimer {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
 .verdict__light {
   flex: none;
   width: 1.6rem;

@@ -35,11 +35,12 @@ describe("the pin's card", () => {
     expect(coordsText([10.219, 56.151])).toBe("56,1510° N, 10,2190° Ø");
   });
 
-  it("never shows green without saying it is no guarantee", () => {
-    expect(verdictText("green")).toMatch(/ingen garanti/);
+  it("never shows a level without saying it is no guarantee", () => {
+    expect(verdictText("green")).toBe("Grøn – få kendte risikokilder · ingen garanti");
+    expect(verdictText("yellow")).toBe("Gul – vær opmærksom · ingen garanti");
+    expect(verdictText("red")).toBe("Rød – høj risiko · ingen garanti");
+    expect(verdictText("unknown")).toBe("Kan ikke vurderes · ingen garanti");
     expect(verdictText("pending")).toBe("Vurderer risiko…");
-    expect(verdictText("unknown")).toBe("Kan ikke vurderes");
-    expect(verdictText("red")).toMatch(/^Rød/);
   });
 
   it("counts species near the pin, split so the parts add up", () => {
