@@ -485,9 +485,8 @@
   color: var(--muted);
 }
 
-/* The marks as the layers draw them (layers.ts): finds are circles (attached
-   solid with a halo, washed-up a ring, unknown faint); risk markers are
-   diamonds with a halo. */
+/* The marks as the circle layers draw them (layers.ts): attached solid with
+   a halo, washed-up a ring, unknown faint; risk markers solid with a halo. */
 .map-key__dot {
   --c: var(--ink);
   --halo: #ffffff;
@@ -514,11 +513,8 @@
 }
 
 .map-key__dot--risk {
-  width: 0.56rem;
-  height: 0.56rem;
-  margin: 0 0.07rem;
-  border-radius: 1px;
-  transform: rotate(45deg);
+  width: 0.7rem;
+  height: 0.7rem;
 }
 
 /* the dashed ring around the pin */

@@ -183,14 +183,11 @@ p {
   color: var(--provisional);
 }
 
-/* a risk group: a diamond, as its markers on the map (layers.ts) */
 .dot {
   flex: none;
-  width: 0.58rem;
-  height: 0.58rem;
-  margin: 0 0.08rem;
-  border-radius: 1px;
-  transform: rotate(45deg);
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
 }
 
 /* --- plain lists --- */
