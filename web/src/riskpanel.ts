@@ -5,7 +5,15 @@
 // reasoning behind it.
 
 import "./coast.css";
-import { cellsFor, COAST_RADIUS_M, NONE_TEXT, summarize, type CoastSummary } from "./coast";
+import {
+  AWAY_FROM_COAST_TEXT,
+  awayFromCoast,
+  cellsFor,
+  COAST_RADIUS_M,
+  NONE_TEXT,
+  summarize,
+  type CoastSummary,
+} from "./coast";
 import { loadCoastCell, loadNameCell, loadPlaceInfo, loadRiskCell } from "./data";
 import {
   cellNames,
@@ -141,6 +149,7 @@ export class RiskPanel {
     this.items = this.rain = this.wind = this.water = this.soil = this.protectedAreas = "loading";
     this.coastMoreOpen = this.focusCoast = false;
     this.namedStreams = this.smallStreams = "loading";
+    this.sea = null; // the last pin's sea says nothing about this one
     this.render();
 
     const done =
@@ -163,7 +172,10 @@ export class RiskPanel {
     );
     void querySeaDirections(pin, signal)
       .then((sea) => {
-        this.sea = sea;
+        if (!signal.aborted) {
+          this.sea = sea;
+          this.render(); // the inland notice does not wait for the wind
+        }
         return fetchWind(pin, signal, sea ? onshoreFrom(sea) : undefined);
       })
       .then(
@@ -269,7 +281,10 @@ export class RiskPanel {
     // goes to the new card.
     const keepFocus = this.focusCoast || document.activeElement?.closest?.("#coast-card") != null;
     if (this.focusCoast && this.coast !== "loading") this.focusCoast = false;
+    const inland = this.inlandNotice();
     this.root.replaceChildren(
+      // read before the traffic light, which it puts in its place
+      ...(inland ? [inland] : []),
       // the safety line is inside the verdict card, so it is in view with it
       this.verdictCard(),
       ...(coast ? [coast] : []),
@@ -429,6 +444,20 @@ export class RiskPanel {
             "Udkast – reglerne er endnu ikke godkendt af en fagperson",
           )
         : h("p", { class: "note" }, "Reglerne er gennemgået af en fagperson (november 2026)."),
+    );
+  }
+
+  /** The pin is inland (coast.ts awayFromCoast): said right above the
+   * traffic light, which is worked out as for any pin and is not changed by
+   * this. A notice about where the pin is, never about the place. */
+  private inlandNotice(): HTMLElement | null {
+    if (!awayFromCoast(this.coast, this.sea)) return null;
+    return h(
+      "p",
+      { class: "pin-notice", id: "pin-notice" },
+      h("span", { class: "pin-notice__text" }, AWAY_FROM_COAST_TEXT),
+      " ",
+      h("span", { class: "badge badge--provisional" }, "Foreløbig"),
     );
   }
 

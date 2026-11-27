@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  AWAY_FROM_COAST_TEXT,
+  awayFromCoast,
   beachType,
   cellFeatures,
   cellsFor,
@@ -15,8 +17,10 @@ import {
   summaryLine,
   waterText,
   type CoastFeature,
+  type CoastSummary,
   type LonLat,
 } from "./coast";
+import type { NamesSummary } from "./names";
 import type { CoastCell, CoastIndex } from "./types";
 
 /** 1e-5 degrees, delta-encoded, as the pipeline writes them. */
@@ -237,5 +241,120 @@ describe("cellsFor", () => {
   it("is null outside the sample's coverage", () => {
     expect(cellsFor(index, [12.5, 55.7])).toBeNull();
     expect(cellsFor({ ...index, coverage: null }, [12.5, 55.7])).toEqual([]);
+  });
+});
+
+describe("awayFromCoast (the inland notice)", () => {
+  const LAND = Array<boolean>(16).fill(false);
+  const SEA = Array<boolean>(16).fill(true);
+  const someSea = LAND.map((_, i) => i >= 3 && i <= 6);
+  const none: CoastSummary = { water: null, nearby: [] };
+  const names = (water: NamesSummary["water"]): NamesSummary => ({
+    water,
+    landform: null,
+    shoal: null,
+    beaches: [],
+    harbours: [],
+    onLandforms: [],
+  });
+  const cell: CoastCell = {
+    coastline: [enc(coastNorth)],
+    features: [
+      [
+        "w1",
+        "harbour",
+        "a",
+        enc([
+          [10.2, 56.149],
+          [10.203, 56.149],
+          [10.203, 56.151],
+          [10.2, 56.151],
+          [10.2, 56.149],
+        ]),
+        "Havnen",
+      ],
+    ],
+  };
+
+  it("is said inland: no coastline within 1 km and land all round", () => {
+    // Silkeborg, 30 km from the sea: no coast cells at all
+    expect(awayFromCoast(summarize([], [9.5451, 56.1697]), LAND)).toBe(true);
+    // 3 km west of the coastline, in a cell that has one
+    expect(awayFromCoast(summarize([cell], [10.152, 56.15]), LAND)).toBe(true);
+    expect(awayFromCoast(none, LAND)).toBe(true);
+  });
+
+  it("is not said on the water near the shore", () => {
+    const pin: LonLat = [10.205, 56.145]; // 300 m out
+    const s = summarize([cell], pin);
+    expect(s.water?.inWater).toBe(true);
+    expect(awayFromCoast(s, SEA)).toBe(false);
+    expect(awayFromCoast(s, LAND)).toBe(false); // whatever the points say
+  });
+
+  it("is not said on a beach or just behind it", () => {
+    for (const lon of [10.1999, 10.1997, 10.19]) {
+      const s = summarize([cell], [lon, 56.145]); // at the edge, 20 m and 600 m from the water
+      expect(s.water?.inWater).toBe(false);
+      expect(awayFromCoast(s, someSea)).toBe(false);
+      expect(awayFromCoast(s, LAND)).toBe(false);
+    }
+  });
+
+  it("is not said in a harbour", () => {
+    const s = summarize([cell], [10.2015, 56.15]);
+    expect(s.nearby[0]).toMatchObject({ label: "Havn", distanceM: 0 });
+    expect(awayFromCoast(s, someSea)).toBe(false);
+    expect(awayFromCoast(s, LAND)).toBe(false);
+  });
+
+  it("is not said on a tidal flat far from the coastline", () => {
+    const flat: CoastCell = {
+      coastline: [],
+      features: [
+        [
+          "r1",
+          "tidalflat",
+          "a",
+          enc([
+            [8.6, 55.27],
+            [8.64, 55.27],
+            [8.64, 55.3],
+            [8.6, 55.3],
+            [8.6, 55.27],
+          ]),
+        ],
+      ],
+    };
+    const s = summarize([flat], [8.62, 55.285]);
+    expect(s.water).toBeNull();
+    expect(awayFromCoast(s, SEA)).toBe(false);
+    expect(awayFromCoast(s, LAND)).toBe(false);
+  });
+
+  it("is not said far out at sea, where there is no coastline within 1 km either", () => {
+    expect(awayFromCoast(none, SEA)).toBe(false);
+    expect(awayFromCoast(none, someSea)).toBe(false);
+    // inside a named water, even if the points found no water body there
+    const inKattegat = names({ name: "Kattegat", kind: "hav", inside: true, distanceM: 0 });
+    expect(awayFromCoast({ ...none, names: inKattegat }, LAND)).toBe(false);
+    // a named water some way off does not make an inland pin a coastal one
+    const far = names({ name: "Kalø Vig", kind: "bugt", inside: false, distanceM: 2600 });
+    expect(awayFromCoast({ ...none, names: far }, LAND)).toBe(true);
+  });
+
+  it("is not said while anything is unknown", () => {
+    expect(awayFromCoast(none, null)).toBe(false); // the sea query failed or is still out
+    expect(awayFromCoast(none, [])).toBe(false);
+    expect(awayFromCoast(null, LAND)).toBe(false); // no coast data for the area
+    expect(awayFromCoast("loading", LAND)).toBe(false);
+    expect(awayFromCoast("error", LAND)).toBe(false);
+  });
+
+  it("says where the pin is, and nothing about the place", () => {
+    expect(AWAY_FROM_COAST_TEXT).toBe(
+      "Nålen ligger ikke ved kysten. Flyt nålen ud til vandkanten for at vurdere et sted, hvor der kan gro tang.",
+    );
+    expect(AWAY_FROM_COAST_TEXT).not.toMatch(/sikker|ufarlig|tryg|risiko|grøn/i);
   });
 });
