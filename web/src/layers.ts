@@ -10,26 +10,28 @@ import type { Attachment, SpeciesDoc } from "./types";
 import { ATTACHMENTS, shownName } from "./types";
 
 /** The algae groups' colours. Muted tones that hint at the botanical names
- * (olive-brown, plum, sea green) without reading as the risk traffic light:
+ * (olive-brown, plum, moss green) without reading as the risk traffic light:
  * none sits near its red, yellow or green, nor near the amber of "foreløbig"
- * (CIEDE2000 14 or more from each). The group never rests on colour alone:
- * its marks in the lists carry the group's letter (species.css), and on the
- * map the finds are circles while the risk markers are diamonds. Each colour
- * reaches 3:1 on the muted water (#b6cacf), which a washed-up ring (no halo)
- * needs. The same values as --spp-* in style.css. */
+ * (0.075 or more from each in OKLab, layers.test.ts). The green is a dark,
+ * dull moss, CIEDE2000 15 or more from both the "Grøn" verdict and the teal
+ * of the pin and the accent. The group never rests on colour alone: its marks
+ * in the lists carry the group's letter (species.css), and on the map the
+ * finds are circles while the risk markers are diamonds. Each colour reaches
+ * 3:1 on the muted water (#b6cacf), which a washed-up ring (no halo) needs.
+ * The same values as --spp-* in style.css. */
 export const ALGAE_COLOR: Record<string, string> = {
   brunalge: "#635535",
   rødalge: "#7e2f6a",
-  grønalge: "#2e6b5a",
+  grønalge: "#36592a",
 };
 
 /** The same groups lighter, for the dark basemap (a ring in the light-theme
  * colour all but disappears on dark land): 3:1 or more on the dark water
  * (#3a4e54) and land. */
 export const ALGAE_COLOR_DARK: Record<string, string> = {
-  brunalge: "#b5ad8e",
+  brunalge: "#b7ab8a",
   rødalge: "#d899c8",
-  grønalge: "#8fc4b0",
+  grønalge: "#a6cf94",
 };
 
 const ACCENT = { light: "#1f6f78", dark: "#7cc4cc" };
@@ -91,6 +93,40 @@ function riskColorExpression(dark: boolean): maplibregl.ExpressionSpecification 
   return color as maplibregl.ExpressionSpecification;
 }
 
+/** Which markers lie on top where they share a spot, bottom first: the many
+ * rain outlets lowest, the sewage sources highest. */
+const RISK_DRAW_ORDER: readonly GroupKey[] = [
+  "regnvand",
+  "badevand",
+  "havne",
+  "klapplads",
+  "akvakultur",
+  "industri",
+  "rens",
+  "overloeb",
+];
+
+/** Pure: the risk markers in the order they are drawn, bottom first, each
+ * with its place in that order as `i` (the layer's "symbol-sort-key"). By
+ * group (RISK_DRAW_ORDER), then north to south, so the same markers always
+ * stack the same way whatever order the data cells arrived in. */
+export function riskFeatures(items: readonly RiskItem[]): GeoJSON.Feature[] {
+  const rank = (g: GroupKey): number => RISK_DRAW_ORDER.indexOf(g);
+  return [...items]
+    .sort(
+      (a, b) =>
+        rank(a.group) - rank(b.group) ||
+        b.lat - a.lat ||
+        a.lon - b.lon ||
+        a.title.localeCompare(b.title),
+    )
+    .map((item, i) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [item.lon, item.lat] },
+      properties: { g: item.group, title: item.title, i },
+    }));
+}
+
 /** What the key last said about the risk markers, for a theme change. */
 let shownRisk: { radiusM: number; groups: GroupKey[] } | null = null;
 
@@ -114,6 +150,36 @@ const RISK_ICON = "risk-diamond";
  * 6 image pixels beyond it. */
 const DIAMOND_R = 10;
 const SDF_BUFFER = 6;
+/** The markers' size by zoom (a factor on the image): a little wider than the
+ * circles they replaced (radius 3.5 to 7.5 px), tip to tip 8 to 17 px. */
+export const RISK_SIZE = { minZoom: 8, min: 0.42, maxZoom: 14, max: 0.85 };
+
+/** Pure: the halo round a risk marker, in screen pixels. On the photo it is
+ * wider, but only as wide as the image has room for: the field ends
+ * SDF_BUFFER image pixels out, which at the smallest size is 2.5 px on the
+ * screen, and a halo that reaches it fills the whole square image (white
+ * blocks on the photo when zoomed out). So it grows with the marker. */
+export function riskHaloWidth(photo: boolean): maplibregl.ExpressionSpecification | number {
+  if (!photo) return 1.5;
+  return ["interpolate", ["linear"], ["zoom"], RISK_SIZE.minZoom, 1.9, 11, 2.5];
+}
+
+const imageHooked = new WeakSet<object>();
+
+/** Make sure the diamond is among the style's images, now and later: if the
+ * style ever loses it (a replaced style, a dropped context), MapLibre asks
+ * for it with "styleimagemissing" and gets it back. */
+export function ensureRiskIcon(map: Pick<maplibregl.Map, "hasImage" | "addImage" | "on">): void {
+  const add = () => {
+    if (!map.hasImage(RISK_ICON)) map.addImage(RISK_ICON, diamondSdf(), { sdf: true });
+  };
+  add();
+  if (imageHooked.has(map)) return;
+  imageHooked.add(map);
+  map.on("styleimagemissing", (e: { id: string }) => {
+    if (e.id === RISK_ICON) add();
+  });
+}
 
 /** Pure: a diamond as a signed distance field for `addImage(..., { sdf: true })`,
  * RGBA with the distance in alpha (0.75 on the edge, 1/8 per pixel). */
@@ -183,7 +249,7 @@ function paintMarks(map: maplibregl.Map): void {
     );
     if (shownGroup) paintObservations(map, shownGroup);
   }
-  if (map.getLayer(RISK)) map.setPaintProperty(RISK, "icon-halo-width", photoBase ? 2.5 : 1.5);
+  if (map.getLayer(RISK)) map.setPaintProperty(RISK, "icon-halo-width", riskHaloWidth(photoBase));
   if (map.getLayer(RING_CASING)) {
     map.setPaintProperty(RING_CASING, "line-color", haloColor(dark));
     map.setPaintProperty(RING_CASING, "line-opacity", photoBase ? 0.75 : 0);
@@ -386,11 +452,7 @@ export function showRisk(
   const inside = items.filter((i) => i.distanceM <= radiusM);
   const points: GeoJSON.FeatureCollection = {
     type: "FeatureCollection",
-    features: inside.map((i) => ({
-      type: "Feature",
-      geometry: { type: "Point", coordinates: [i.lon, i.lat] },
-      properties: { g: i.group, title: i.title },
-    })),
+    features: riskFeatures(inside),
   };
   const ring: GeoJSON.FeatureCollection = {
     type: "FeatureCollection",
@@ -411,7 +473,7 @@ export function showRisk(
       paint: { "line-color": pinColor(dark), "line-width": 2, "line-dasharray": [2, 1.5] },
     });
   }
-  if (!map.hasImage(RISK_ICON)) map.addImage(RISK_ICON, diamondSdf(), { sdf: true });
+  ensureRiskIcon(map);
   if (setGeoJson(map, RISK, points)) {
     map.addLayer({
       id: RISK,
@@ -419,15 +481,25 @@ export function showRisk(
       source: RISK,
       layout: {
         "icon-image": RISK_ICON,
-        // a little wider than the circles they replaced (radius 3.5 to 7.5 px),
-        // tip to tip 8 to 17 px
-        "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.42, 14, 0.85],
+        "icon-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          RISK_SIZE.minZoom,
+          RISK_SIZE.min,
+          RISK_SIZE.maxZoom,
+          RISK_SIZE.max,
+        ],
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
+        // One marker at a time, halo then fill, in the features' order.
+        // Without it MapLibre draws every halo before any fill, and a tight
+        // cluster of one group melts into a slab with no outlines inside.
+        "symbol-sort-key": ["get", "i"],
       },
       paint: {
         "icon-color": riskColorExpression(dark),
-        "icon-halo-width": 1.5,
+        "icon-halo-width": riskHaloWidth(photoBase),
         "icon-halo-color": haloColor(dark),
       },
     });

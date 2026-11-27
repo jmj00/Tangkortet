@@ -99,8 +99,16 @@ function icon(name: keyof typeof ICONS, className: string): HTMLSpanElement {
   return span;
 }
 
+/** The group's tag (B, R, G). Its tooltip names the group, as a key where
+ * the filter chips are out of sight; the name is also in the text beside it
+ * or, in the list, in the chips. */
 function dot(group: string): HTMLSpanElement {
-  return h("span", { class: "spp-dot", "data-group": group, "aria-hidden": "true" });
+  return h("span", {
+    class: "spp-dot",
+    "data-group": group,
+    title: groupLabel(group) || null,
+    "aria-hidden": "true",
+  });
 }
 
 export interface SpeciesPanelHooks {

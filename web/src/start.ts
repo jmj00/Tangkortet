@@ -604,7 +604,12 @@ export function initStart(deps: StartDeps): StartScreen {
             h(
               "h3",
               { class: "picker__heading", id: `picker-${g.group}` },
-              h("span", { class: "spp-dot", "data-group": g.group, "aria-hidden": "true" }),
+              h("span", {
+                class: "spp-dot",
+                "data-group": g.group,
+                title: g.label,
+                "aria-hidden": "true",
+              }),
               g.label,
               h("span", { class: "picker__count" }, String(g.species.length)),
             ),
