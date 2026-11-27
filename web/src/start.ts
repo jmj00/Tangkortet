@@ -28,7 +28,7 @@ import type { Combobox } from "./addresscombo";
 import { fitCamera, prefersReducedMotion, type Padding } from "./camera";
 import { h } from "./dom";
 import { parseHash } from "./hash";
-import { lastPlaceAsPlace, lastPlaceTitle, type LastPlace } from "./lastplace";
+import { LAST_PLACE_KEY, lastPlaceAsPlace, lastPlaceTitle, type LastPlace } from "./lastplace";
 import { watchLocatePermission } from "./locate";
 import { DENMARK_BOUNDS, type MapBundle } from "./map";
 import { readNavState, type StartSnap } from "./nav";
@@ -39,6 +39,7 @@ import { LOAD_TIMEOUT_MS } from "./species";
 import { thumbBox } from "./thumb";
 import {
   compactSafety,
+  connectionNotice,
   entryStep,
   escapeFrom,
   fromStartSnap,
@@ -194,6 +195,19 @@ export function initStart(deps: StartDeps): StartScreen {
   const homeMapHint = document.getElementById("start-maphint-text") as HTMLElement;
   const homeMapHintText = homeMapHint.textContent ?? "";
 
+  // --- offline, or the data did not come (startstate.ts connectionNotice) -----
+  // One plain line on the home view; gone again when the connection is back.
+  const offlineLine = document.getElementById("start-offline") as HTMLElement;
+  let dataFailed = false;
+  function showConnection(): void {
+    const text = connectionNotice(navigator.onLine !== false, dataFailed);
+    offlineLine.hidden = text === null;
+    if (offlineLine.textContent !== (text ?? "")) offlineLine.textContent = text ?? "";
+  }
+  window.addEventListener("online", showConnection);
+  window.addEventListener("offline", showConnection);
+  showConnection();
+
   // --- "Seneste sted": the place remembered on this device -------------------
   // One tap from the home view to that place on Risiko. Only the place is
   // remembered: main.ts sets the pin as for any other, and the verdict is
@@ -212,7 +226,16 @@ export function initStart(deps: StartDeps): StartScreen {
     lastTitle.textContent = last ? lastPlaceTitle(last) : "";
   }
   lastGo.addEventListener("click", () => {
+    // read again: another tab may have forgotten or replaced it since
+    showLastPlace();
     if (last) leave({ kind: "risk", place: lastPlaceAsPlace(last) });
+    else flowButton("risk")?.focus({ preventScroll: true });
+  });
+  // Another tab stored, replaced or forgot the place (or cleared the site's
+  // data: key null) while the home view is up: the card follows.
+  window.addEventListener("storage", (event) => {
+    if (view !== "home") return;
+    if (event.key === null || event.key === LAST_PLACE_KEY) showLastPlace();
   });
   lastForget.addEventListener("click", () => {
     deps.forgetLastPlace();
@@ -485,9 +508,13 @@ export function initStart(deps: StartDeps): StartScreen {
   const placeOptionsBox = h("div", { class: "place-step" });
   views.place.replaceChildren(placeTitle, backBar(), placeLead, placeOptionsBox);
 
-  function say(message: string | null): void {
+  /** `tone` "hint": said without anything having gone wrong (the browser
+   * refused before the step opened), so in a plain box; the warning box is
+   * for a press that failed. */
+  function say(message: string | null, tone: "warning" | "hint" = "warning"): void {
     locateMessageEl.hidden = message === null;
     locateMessageEl.textContent = message ?? "";
+    locateMessageEl.dataset.tone = tone;
   }
 
   function stopLocating(): void {
@@ -574,7 +601,7 @@ export function initStart(deps: StartDeps): StartScreen {
     const denied = stance === "denied";
     locateButton.classList.toggle("place__option--primary", locateLeads(flow, stance));
     delete locateButton.dataset.state;
-    say(denied ? LOCATE_DENIED_UPFRONT : null);
+    say(denied ? LOCATE_DENIED_UPFRONT : null, "hint");
     searchField.classList.toggle("is-suggested", denied);
     const pin = deps.getPin();
     keepSub.textContent = pin?.label ?? "";
@@ -746,6 +773,8 @@ export function initStart(deps: StartDeps): StartScreen {
       window.clearTimeout(giveUp);
       manifestState = "failed";
       renderPicker();
+      dataFailed = true;
+      showConnection();
     },
   );
   renderPicker();

@@ -25,7 +25,7 @@ export function openAbout(manifest: Manifest | null): void {
     h(
       "p",
       {},
-      "Det sted, du sidst satte nålen, gemmes kun på din enhed, så du kan se det igen fra forsiden. Tryk “Glem” dér for at slette det.",
+      "Det sted, du sidst satte nålen, gemmes kun på din enhed, så du kan se det igen fra forsiden. Andre, der bruger enheden, kan se det. Tryk “Glem” dér for at slette det.",
     ),
     h("h3", {}, "Data"),
     h(

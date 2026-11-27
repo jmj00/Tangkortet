@@ -31,8 +31,8 @@ import { initErrorMonitoring } from "./sentry";
 import { initSheet } from "./sheet";
 import { SpeciesPanel } from "./speciespanel";
 import { initStart } from "./start";
-import { landingTarget, type Landing } from "./startstate";
-import { placeText, summarizeFinds, TapCard, type PinSource } from "./tapcard";
+import { landingTarget, OFFLINE_TEXT, type Landing } from "./startstate";
+import { coordsText, placeText, summarizeFinds, TapCard, type PinSource } from "./tapcard";
 import { loadPlaceIndex, nearestPlace } from "./placeindex";
 import { TAP_FLY_ZOOM, pointerKind, tapAgainMessage, tapIntent } from "./tapzoom";
 import { shownName, type Manifest } from "./types";
@@ -272,9 +272,13 @@ const tapCard = new TapCard(readout, {
   // "Seneste sted" (lastplace.ts): the pin and its name as the card shows it,
   // kept on this device for the start screen's "Se igen". Only the place: no
   // verdict is ever stored. A shared link's pin is not the user's own choice.
+  // Coordinates are not a name: while the place lookup is out (and when it
+  // finds nothing) the place is stored without one, and the start screen
+  // says "Se igen: dit seneste sted". The name replaces it when it arrives.
   onPlace: (p, label, source) => {
     if (placeForgotten || source.kind === "link") return;
-    writeLastPlace(makeLastPlace(p, label, source.kind, Date.now()));
+    const name = label === coordsText(p) ? "" : label;
+    writeLastPlace(makeLastPlace(p, name, source.kind, Date.now()));
   },
 });
 
@@ -477,6 +481,20 @@ function hideMapStatus(): void {
   mapStatusClose.hidden = true;
 }
 mapStatusClose.addEventListener("click", hideMapStatus);
+
+// Offline the map may be blank (its tiles are not kept, sw.js): a line over
+// it says why, until the connection is back. An element over the map only;
+// the map itself is left alone and fetches its tiles again when it can.
+const mapOffline = document.getElementById("map-offline") as HTMLElement;
+function showOffline(): void {
+  const offline = navigator.onLine === false;
+  appRoot.toggleAttribute("data-offline", offline);
+  const text = offline ? OFFLINE_TEXT : "";
+  if (mapOffline.textContent !== text) mapOffline.textContent = text;
+}
+window.addEventListener("online", showOffline);
+window.addEventListener("offline", showOffline);
+showOffline();
 
 // --- map interaction: tap = pin, tap on a find = its card (findcard.ts) ---
 
@@ -690,6 +708,11 @@ function landFromStart(landing: Landing): void {
     locateGate.superseded(); // the user picked a place; a late position must not undo it
     // a remembered spot without a name of its own is looked up like a tap
     setPin(place.lngLat, place.lookup ? { kind: "tap" } : { kind: "search", label: place.label });
+  } else if (place && pin) {
+    // The place is the pin already ("Se igen" for the spot still pinned): the
+    // risk is worked out anew all the same, as the card says, since rain,
+    // wind and the live sources may have changed since the pin was set.
+    riskPanel?.setPin(pin);
   }
   if (target.tab) setTab(target.tab);
   writeHash();

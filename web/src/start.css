@@ -181,6 +181,27 @@
   color: var(--link);
 }
 
+/* Offline, or the data did not load (start.ts showConnection): one plain
+   line above the ways in. */
+.start__offline {
+  margin: 0.5rem 0 0;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--muted) 7%, var(--surface));
+  color: var(--ink);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.start__offline[hidden] {
+  display: none;
+}
+
+.start__offline:not([hidden]) + .start__flows {
+  margin-top: 0.5rem;
+}
+
 /* --- home view: the ways in ---------------------------------------------- */
 .start__flows {
   display: grid;
@@ -435,6 +456,53 @@
 
 #start[data-compact] .lastplace__fresh {
   display: none;
+}
+
+/* A return visit on a low screen: the card takes a row, so the two ways in
+   under it keep only their titles (their sub-lines are still read out), and
+   "Gå til kortet" stays in view without scrolling. The first way in, the
+   safety line and the card itself are untouched. */
+@media (max-height: 700px) {
+  /* (the same while the offline line takes a row of its own) */
+  .start__offline:not([hidden]) ~ .start__flows .flow:not(.flow--hero) .flow__sub,
+  #app[data-lastplace] .flow:not(.flow--hero) .flow__sub {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #app[data-lastplace] .start__head {
+    margin-top: 0.5rem;
+  }
+
+  #app[data-lastplace] .start__flows {
+    gap: 0.4rem;
+    margin-top: 0.6rem;
+  }
+
+  .start__offline:not([hidden]) ~ .start__flows {
+    gap: 0.4rem;
+  }
+
+  .start__offline:not([hidden]) ~ .start__flows .flow:not(.flow--hero),
+  #app[data-lastplace] .flow:not(.flow--hero) {
+    min-height: 3.25rem;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+  }
+
+  .start__offline:not([hidden]) ~ .start__skip,
+  #app[data-lastplace] .start__skip {
+    margin-top: 0.15rem;
+  }
+
+  /* offline the map beside the layer may be blank: no invitation to click it */
+  .start__offline:not([hidden]) ~ .start__maphint {
+    display: none;
+  }
 }
 
 @media (hover: hover) {
@@ -817,6 +885,15 @@
   display: none;
 }
 
+/* Said before anything was pressed (the browser had refused already): how to
+   turn the position on again, as plain information. The warning colours are
+   for a press that failed. */
+.place__message[data-tone="hint"] {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--muted) 7%, var(--surface));
+  color: var(--muted);
+}
+
 .start-field {
   position: relative;
 }
@@ -1138,6 +1215,11 @@
     visibility: hidden;
   }
 
+  /* The layer covers the map and says "offline" itself (.start__offline). */
+  #app[data-start] #map-offline {
+    display: none;
+  }
+
   /* Map controls keep clear of the layer: in the place step the map below
      the card has the whole screen under it. */
   #app[data-start="home"],
@@ -1311,6 +1393,37 @@
     #brand:hover .brand-home {
       background: color-mix(in srgb, var(--accent) 10%, transparent);
     }
+  }
+}
+
+/* A low sidebar (a laptop at 1366×650): the same content with less air
+   between it, so more of the home view shows before scrolling. Spacing only. */
+@media (min-width: 720px) and (min-height: 520.02px) and (max-height: 700px) {
+  .start__head {
+    margin-top: 0.15rem;
+  }
+
+  .start__flows {
+    gap: 0.4rem;
+    margin-top: 0.55rem;
+  }
+
+  .flow {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .start__maphint {
+    margin-top: 0.5rem;
+  }
+
+  .start__skip {
+    margin-top: 0.15rem;
+  }
+
+  .start__welcome {
+    margin-top: 0.4rem;
+    padding-top: 0.4rem;
   }
 }
 

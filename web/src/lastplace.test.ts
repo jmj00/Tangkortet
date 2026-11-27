@@ -168,6 +168,42 @@ describe("the storage", () => {
     expect(readLastPlace(memory({ [LAST_PLACE_KEY]: "{{{" }).source, NOW)).toBeNull();
   });
 
+  it("removes what is stored but is no longer a place", () => {
+    const stored = (over: Record<string, unknown>): string =>
+      JSON.stringify({ v: 1, ...kalo, ...over });
+    const cases: Record<string, string> = {
+      corrupt: "{{{",
+      empty: "",
+      "another version": stored({ v: 2 }),
+      expired: stored({ t: NOW - MAX_AGE_MS - DAY }),
+      "outside Denmark": stored({ lng: 2.35, lat: 48.85 }),
+      "unknown kind": stored({ kind: "link" }),
+    };
+    for (const [name, raw] of Object.entries(cases)) {
+      const { source, data } = memory({ [LAST_PLACE_KEY]: raw, other: "kept" });
+      expect(readLastPlace(source, NOW), name).toBeNull();
+      expect(data.has(LAST_PLACE_KEY), name).toBe(false);
+      expect(data.get("other"), name).toBe("kept");
+    }
+  });
+
+  it("leaves a valid place where it is", () => {
+    const { source, data } = memory({ [LAST_PLACE_KEY]: serializeLastPlace(kalo) });
+    expect(readLastPlace(source, NOW)).toEqual(kalo);
+    expect(data.has(LAST_PLACE_KEY)).toBe(true);
+  });
+
+  it("reads as nothing when the removal throws", () => {
+    const source: StorageSource = () => ({
+      getItem: () => "{{{",
+      setItem: () => undefined,
+      removeItem: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+    });
+    expect(readLastPlace(source, NOW)).toBeNull();
+  });
+
   it("works without storage", () => {
     for (const source of [() => null, () => undefined] as StorageSource[]) {
       expect(readLastPlace(source, NOW)).toBeNull();

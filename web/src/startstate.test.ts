@@ -5,6 +5,9 @@ import {
   ENTRY_ORDER,
   entryStep,
   compactSafety,
+  connectionNotice,
+  DATA_FAILED_TEXT,
+  OFFLINE_TEXT,
   escapeFrom,
   fromStartSnap,
   hasSkipParam,
@@ -237,6 +240,27 @@ describe("shouldShowStart on a reload", () => {
 
   it("treats a malformed pin as no pin", () => {
     expect(shouldShowStart(parseHash("#pin=abc"), "")).toBe(true);
+  });
+});
+
+describe("connectionNotice", () => {
+  it("says nothing while online with the data loaded", () => {
+    expect(connectionNotice(true, false)).toBeNull();
+  });
+
+  it("says offline first, also when that is why the data failed", () => {
+    expect(connectionNotice(false, false)).toBe(OFFLINE_TEXT);
+    expect(connectionNotice(false, true)).toBe(OFFLINE_TEXT);
+    expect(OFFLINE_TEXT).toBe("Du er offline – kortet og vurderingen kan mangle data.");
+  });
+
+  it("back online, a failed load is still said, with the way out", () => {
+    expect(connectionNotice(true, true)).toBe(DATA_FAILED_TEXT);
+    expect(DATA_FAILED_TEXT).toContain("Genindlæs siden");
+  });
+
+  it("never calls what is shown complete", () => {
+    for (const text of [OFFLINE_TEXT, DATA_FAILED_TEXT]) expect(text).toContain("kan mangle data");
   });
 });
 

@@ -43,6 +43,24 @@ export function compactSafety(heightPx: number, remPx: number): boolean {
   return heightPx < 520 || heightPx / remPx < 40;
 }
 
+// --- offline ------------------------------------------------------------------
+
+/** Said on the home view and over the map while the browser reports no
+ * connection. */
+export const OFFLINE_TEXT = "Du er offline – kortet og vurderingen kan mangle data.";
+/** Said on the home view when the app's data did not load although the
+ * browser is online; only loading the page again fetches it (main.ts). */
+export const DATA_FAILED_TEXT =
+  "Data kunne ikke hentes – kortet og vurderingen kan mangle data. Genindlæs siden for at prøve igen.";
+
+/** The home view's line about the connection, or null when all is well.
+ * Offline comes first: it is also why the data failed, and it clears by
+ * itself when the connection is back. */
+export function connectionNotice(online: boolean, dataFailed: boolean): string | null {
+  if (!online) return OFFLINE_TEXT;
+  return dataFailed ? DATA_FAILED_TEXT : null;
+}
+
 // --- the ways in ------------------------------------------------------------
 
 /** The four ways in, in the order the home view lists them. */

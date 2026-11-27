@@ -76,7 +76,8 @@ export function makeLastPlace(
   return { lng, lat, label: storedLabel(label), kind, t: now };
 }
 
-/** What is stored, as a place; null for anything that is not one: no value,
+/** What is stored, as a place; null for anything that is not one (which
+ * readLastPlace then removes): no value,
  * corrupt JSON, another version, coordinates outside Denmark, an unknown
  * kind, or a record older than MAX_AGE_MS (or dated in the future). */
 export function parseLastPlace(raw: string | null | undefined, now: number): LastPlace | null {
@@ -122,7 +123,14 @@ export function readLastPlace(
   now: number = Date.now(),
 ): LastPlace | null {
   try {
-    return parseLastPlace(source()?.getItem(LAST_PLACE_KEY), now);
+    const storage = source();
+    const raw = storage?.getItem(LAST_PLACE_KEY);
+    const place = parseLastPlace(raw, now);
+    // Something is stored but is not a place any more (corrupt, another
+    // version, outside Denmark, older than a year): it is removed, so nothing
+    // unreadable lingers on the device and "Glem" has nothing left to forget.
+    if (!place && raw != null) storage?.removeItem(LAST_PLACE_KEY);
+    return place;
   } catch {
     return null; // private mode / blocked storage: nothing is remembered
   }
