@@ -21,7 +21,7 @@ import { ATTACHMENTS, shownName } from "./types";
 export const ALGAE_COLOR: Record<string, string> = {
   brunalge: "#635535",
   rødalge: "#7a1752",
-  grønalge: "#36592a",
+  grønalge: "#2b4a1f",
 };
 
 /** The same groups lighter, for the dark basemap (a ring in the light-theme
