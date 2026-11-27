@@ -593,7 +593,7 @@
 }
 
 /* --- place step ---------------------------------------------------------------- */
-.place {
+.place-step {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
