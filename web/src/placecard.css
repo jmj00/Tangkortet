@@ -3,15 +3,15 @@
    card, and is quieter than they are: a small "Om stedet" heading, a small
    thumbnail of a fixed size, a sentence or two and the credits. */
 
-.place {
+.card.place {
   border-style: dashed;
 }
 
-.place:focus {
+.card.place:focus {
   outline: none;
 }
 
-.place:focus-visible {
+.card.place:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
