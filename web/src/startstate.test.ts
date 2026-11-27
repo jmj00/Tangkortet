@@ -124,7 +124,7 @@ describe("history snapshots", () => {
 describe("locateMessage", () => {
   it("says how to turn the position back on, and points at the search", () => {
     expect(locateMessage("denied", "tryk")).toBe(
-      "Placering er slået fra for siden. Slå den til i browserens indstillinger – eller søg efter et sted i stedet.",
+      "Placering er slået fra for siden. Slå den til i browserens eller enhedens indstillinger – eller søg efter et sted i stedet.",
     );
     expect(locateMessage("unavailable", "klik")).toBe(
       "Vi kunne ikke finde din placering. Tjek, at placering er slået til, og prøv igen – eller søg efter et sted i stedet.",

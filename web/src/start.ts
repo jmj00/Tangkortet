@@ -440,7 +440,7 @@ export function initStart(deps: StartDeps): StartScreen {
   const mapHintText = h("span");
   mapHint.append(svg("place__hint-icon", ICON_MAP), mapHintText);
 
-  const placeOptionsBox = h("div", { class: "place" });
+  const placeOptionsBox = h("div", { class: "place-step" });
   views.place.replaceChildren(placeTitle, backBar(), placeLead, placeOptionsBox);
 
   function say(message: string | null): void {
@@ -513,6 +513,11 @@ export function initStart(deps: StartDeps): StartScreen {
       // With a keyboard the next step is to type; on a touch screen focusing
       // the field would throw the keyboard over the message just shown.
       if (finePointer.matches) searchInput.focus({ preventScroll: true });
+      // Small screens and large text: the message can end below the fold with
+      // the field after it. Bring the message in, then the field, each only
+      // as far as needed, so the end of the one and the other both show.
+      locateMessageEl.scrollIntoView({ block: "nearest" });
+      searchField.scrollIntoView({ block: "nearest" });
     });
   });
 

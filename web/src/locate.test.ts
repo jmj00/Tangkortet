@@ -44,5 +44,8 @@ describe("locateErrorMessage", () => {
     expect(locateErrorMessage(2)).toBe(LOCATION_FAILED_MESSAGE);
     expect(locateErrorMessage(3)).toBe(LOCATION_FAILED_MESSAGE);
     expect(LOCATION_DENIED_MESSAGE).toMatch(/indstillinger/);
+    expect(LOCATION_DENIED_MESSAGE).toBe(
+      "Placering er slået fra for siden. Slå den til i browserens eller enhedens indstillinger, eller zoom ind, og tryk på kysten for at sætte en nål.",
+    );
   });
 });
