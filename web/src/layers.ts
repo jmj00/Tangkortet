@@ -10,7 +10,7 @@ import type { Attachment, SpeciesDoc } from "./types";
 import { ATTACHMENTS, shownName } from "./types";
 
 /** The algae groups' colours. Muted tones that hint at the botanical names
- * (olive-brown, plum, moss green) without reading as the risk traffic light:
+ * (olive-brown, wine red, moss green) without reading as the risk traffic light:
  * none sits near its red, yellow or green, nor near the amber of "foreløbig"
  * (0.075 or more from each in OKLab, layers.test.ts). The green is a dark,
  * dull moss, CIEDE2000 15 or more from both the "Grøn" verdict and the teal
@@ -20,7 +20,7 @@ import { ATTACHMENTS, shownName } from "./types";
  * The same values as --spp-* in style.css. */
 export const ALGAE_COLOR: Record<string, string> = {
   brunalge: "#635535",
-  rødalge: "#7e2f6a",
+  rødalge: "#7a1752",
   grønalge: "#36592a",
 };
 
@@ -29,7 +29,7 @@ export const ALGAE_COLOR: Record<string, string> = {
  * (#3a4e54) and land. */
 export const ALGAE_COLOR_DARK: Record<string, string> = {
   brunalge: "#b7ab8a",
-  rødalge: "#d899c8",
+  rødalge: "#e89fbe",
   grønalge: "#a6cf94",
 };
 

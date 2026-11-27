@@ -15,11 +15,11 @@
   --level-red: #c0392b;
   --level-yellow: #d39e00;
   --level-green: #2e8b57;
-  /* The algae groups (layers.ts ALGAE_COLOR): muted olive-brown, plum and moss
+  /* The algae groups (layers.ts ALGAE_COLOR): muted olive-brown, wine red and moss
      green, kept clear of the traffic light above. Their marks carry the
      group letter in --spp-on-group (species.css), so colour is never alone. */
   --spp-brunalge: #635535;
-  --spp-rodalge: #7e2f6a;
+  --spp-rodalge: #7a1752;
   --spp-gronalge: #36592a;
   --spp-on-group: #ffffff;
 }
@@ -36,7 +36,7 @@
     --warn: #e08a63;
     --provisional: #e0a85a;
     --spp-brunalge: #b7ab8a;
-    --spp-rodalge: #d899c8;
+    --spp-rodalge: #e89fbe;
     --spp-gronalge: #a6cf94;
     --spp-on-group: #141b1c;
   }
