@@ -10,6 +10,7 @@ import {
   placeText,
   splitText,
   summarizeFinds,
+  verdictSuffix,
   verdictText,
 } from "./tapcard";
 import type { ObservationRow, SpeciesDoc } from "./types";
@@ -35,12 +36,18 @@ describe("the pin's card", () => {
     expect(coordsText([10.219, 56.151])).toBe("56,1510° N, 10,2190° Ø");
   });
 
-  it("never shows a level without saying it is no guarantee", () => {
+  it("never shows a level that can reassure without saying it is no guarantee", () => {
     expect(verdictText("green")).toBe("Grøn – få kendte risikokilder · ingen garanti");
     expect(verdictText("yellow")).toBe("Gul – vær opmærksom · ingen garanti");
-    expect(verdictText("red")).toBe("Rød – høj risiko · ingen garanti");
-    expect(verdictText("unknown")).toBe("Kan ikke vurderes · ingen garanti");
+  });
+
+  it("leaves the warning and the unknown as they are", () => {
+    expect(verdictText("red")).toBe("Rød – høj risiko");
+    expect(verdictText("unknown")).toBe("Kan ikke vurderes");
     expect(verdictText("pending")).toBe("Vurderer risiko…");
+    expect(verdictSuffix("red")).toBeNull();
+    expect(verdictSuffix("unknown")).toBeNull();
+    expect(verdictSuffix("pending")).toBeNull();
   });
 
   it("counts species near the pin, split so the parts add up", () => {

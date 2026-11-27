@@ -66,11 +66,22 @@ export function placeText(place: NearestPlace | null, onLand = false): string | 
   return `${formatDistance(place.distanceM)} fra ${name}`;
 }
 
-/** The traffic light in a few words. Every level says it is no guarantee:
- * green above all, but yellow and red too, so no colour reads as a promise. */
+/** What the levels that can reassure add to their title. */
+export const NO_GUARANTEE = "· ingen garanti";
+
+/** Green and yellow can read as a go-ahead, so they say they are no
+ * guarantee; red and "kan ikke vurderes" cannot, and stay as they are (on
+ * red the words would weaken the warning). */
+export function verdictSuffix(state: VerdictState): string | null {
+  return state === "green" || state === "yellow" ? NO_GUARANTEE : null;
+}
+
+/** The traffic light in a few words, as the pill shows it and the screen
+ * reader hears it. */
 export function verdictText(state: VerdictState): string {
   if (state === "pending") return "Vurderer risiko…";
-  return `${LEVEL_TEXT[state].title} · ingen garanti`;
+  const suffix = verdictSuffix(state);
+  return suffix ? `${LEVEL_TEXT[state].title} ${suffix}` : LEVEL_TEXT[state].title;
 }
 
 export function summarizeFinds(docs: readonly SpeciesDoc[], pin: [number, number]): FindsSummary {
@@ -359,7 +370,14 @@ export class TapCard {
     this.where.title = coords;
 
     this.riskButton.dataset.level = this.verdict;
-    this.riskLabel.textContent = verdictText(this.verdict);
+    // the suffix does not break, so its dot starts the pill's last line
+    const suffix = verdictSuffix(this.verdict);
+    if (suffix && this.verdict !== "pending") {
+      this.riskLabel.replaceChildren(
+        `${LEVEL_TEXT[this.verdict].title} `,
+        el("span", "tapcard__no-guarantee", suffix),
+      );
+    } else this.riskLabel.textContent = verdictText(this.verdict);
     this.riskButton.setAttribute("aria-busy", String(this.verdict === "pending"));
 
     this.findsLabel.textContent = findsText(this.finds);
