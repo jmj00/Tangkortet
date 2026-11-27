@@ -1,7 +1,7 @@
 /* Photo boxes (thumb.ts): a fixed box (no layout shift while a photo loads)
    with a placeholder in the algae group's colour under the photo. The box size
-   comes from the class it is given (species.css, start.css). Group colours as
-   the .spp-dot ones (species.css), lighter in dark mode. */
+   comes from the class it is given (species.css, start.css). Group colours from
+   the --spp-* tokens (style.css), lighter in dark mode. */
 
 .sp-thumb {
   --sp-thumb-group: var(--muted);
@@ -16,29 +16,15 @@
 }
 
 .sp-thumb[data-group="brunalge"] {
-  --sp-thumb-group: #8a5f1d;
+  --sp-thumb-group: var(--spp-brunalge);
 }
 
 .sp-thumb[data-group="rødalge"] {
-  --sp-thumb-group: #b0405a;
+  --sp-thumb-group: var(--spp-rodalge);
 }
 
 .sp-thumb[data-group="grønalge"] {
-  --sp-thumb-group: #3c8a3c;
-}
-
-@media (prefers-color-scheme: dark) {
-  .sp-thumb[data-group="brunalge"] {
-    --sp-thumb-group: #c99b57;
-  }
-
-  .sp-thumb[data-group="rødalge"] {
-    --sp-thumb-group: #e4849c;
-  }
-
-  .sp-thumb[data-group="grønalge"] {
-    --sp-thumb-group: #74c274;
-  }
+  --sp-thumb-group: var(--spp-gronalge);
 }
 
 .sp-thumb__icon {

@@ -9,20 +9,27 @@ import { GROUPS, type GroupKey } from "./risk";
 import type { Attachment, SpeciesDoc } from "./types";
 import { ATTACHMENTS, shownName } from "./types";
 
+/** The algae groups' colours. Muted tones that hint at the botanical names
+ * (olive-brown, plum, sea green) without reading as the risk traffic light:
+ * none sits near its red, yellow or green, nor near the amber of "foreløbig"
+ * (CIEDE2000 14 or more from each). The group never rests on colour alone:
+ * its marks in the lists carry the group's letter (species.css), and on the
+ * map the finds are circles while the risk markers are diamonds. Each colour
+ * reaches 3:1 on the muted water (#b6cacf), which a washed-up ring (no halo)
+ * needs. The same values as --spp-* in style.css. */
 export const ALGAE_COLOR: Record<string, string> = {
-  brunalge: "#8a5f1d",
-  rødalge: "#b0405a",
-  // darker than the list's dot would need: a washed-up find is a ring with
-  // no halo, and it must reach 3:1 on the muted water (#b6cacf)
-  grønalge: "#2e7a2e",
+  brunalge: "#635535",
+  rødalge: "#7e2f6a",
+  grønalge: "#2e6b5a",
 };
 
-/** The same groups lighter, for the dark basemap: a ring in the light-theme
- * colour all but disappears on dark land. */
+/** The same groups lighter, for the dark basemap (a ring in the light-theme
+ * colour all but disappears on dark land): 3:1 or more on the dark water
+ * (#3a4e54) and land. */
 export const ALGAE_COLOR_DARK: Record<string, string> = {
-  brunalge: "#d3a35a",
-  rødalge: "#ec8aa0",
-  grønalge: "#79c779",
+  brunalge: "#b5ad8e",
+  rødalge: "#d899c8",
+  grønalge: "#8fc4b0",
 };
 
 const ACCENT = { light: "#1f6f78", dark: "#7cc4cc" };
@@ -99,6 +106,45 @@ function riskLegend(dark = prefersDark()) {
   };
 }
 
+/** The risk markers' shape: a diamond, so a possible source never looks like
+ * a find (a circle) whatever the colours, colour-blind eyes included. */
+const RISK_ICON = "risk-diamond";
+/** Half the diamond's diagonal in the image, and the space round it for the
+ * halo: MapLibre draws an SDF icon's edge at alpha 0.75 and its halo out to
+ * 6 image pixels beyond it. */
+const DIAMOND_R = 10;
+const SDF_BUFFER = 6;
+
+/** Pure: a diamond as a signed distance field for `addImage(..., { sdf: true })`,
+ * RGBA with the distance in alpha (0.75 on the edge, 1/8 per pixel). */
+export function diamondSdf(
+  r = DIAMOND_R,
+  buffer = SDF_BUFFER,
+): {
+  width: number;
+  height: number;
+  data: Uint8Array;
+} {
+  const size = 2 * (r + buffer);
+  const data = new Uint8Array(size * size * 4);
+  const c = size / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // pixel centre, folded into one quadrant: the edge from (r,0) to (0,r)
+      const px = Math.abs(x + 0.5 - c);
+      const py = Math.abs(y + 0.5 - c);
+      const t = Math.min(1, Math.max(0, (px - py + r) / (2 * r)));
+      const edge = Math.hypot(px - r * t, py - r * (1 - t));
+      const d = px + py <= r ? -edge : edge;
+      const a = Math.min(1, Math.max(0, 0.75 - d / 8));
+      const i = (y * size + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = 255;
+      data[i + 3] = Math.round(a * 255);
+    }
+  }
+  return { width: size, height: size, data };
+}
+
 const OBS = "observations";
 const RISK = "risk";
 const RING = "risk-radius";
@@ -137,7 +183,7 @@ function paintMarks(map: maplibregl.Map): void {
     );
     if (shownGroup) paintObservations(map, shownGroup);
   }
-  if (map.getLayer(RISK)) map.setPaintProperty(RISK, "circle-stroke-width", photoBase ? 2.5 : 1.5);
+  if (map.getLayer(RISK)) map.setPaintProperty(RISK, "icon-halo-width", photoBase ? 2.5 : 1.5);
   if (map.getLayer(RING_CASING)) {
     map.setPaintProperty(RING_CASING, "line-color", haloColor(dark));
     map.setPaintProperty(RING_CASING, "line-opacity", photoBase ? 0.75 : 0);
@@ -230,8 +276,8 @@ export function restyleLayers(map: maplibregl.Map): void {
   const dark = prefersDark();
   if (map.getLayer(RING)) map.setPaintProperty(RING, "line-color", pinColor(dark));
   if (map.getLayer(RISK)) {
-    map.setPaintProperty(RISK, "circle-stroke-color", haloColor(dark));
-    map.setPaintProperty(RISK, "circle-color", riskColorExpression(dark));
+    map.setPaintProperty(RISK, "icon-halo-color", haloColor(dark));
+    map.setPaintProperty(RISK, "icon-color", riskColorExpression(dark));
   }
   paintMarks(map);
   legendFor(map).update({
@@ -365,16 +411,24 @@ export function showRisk(
       paint: { "line-color": pinColor(dark), "line-width": 2, "line-dasharray": [2, 1.5] },
     });
   }
+  if (!map.hasImage(RISK_ICON)) map.addImage(RISK_ICON, diamondSdf(), { sdf: true });
   if (setGeoJson(map, RISK, points)) {
     map.addLayer({
       id: RISK,
-      type: "circle",
+      type: "symbol",
       source: RISK,
+      layout: {
+        "icon-image": RISK_ICON,
+        // a little wider than the circles they replaced (radius 3.5 to 7.5 px),
+        // tip to tip 8 to 17 px
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.42, 14, 0.85],
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+      },
       paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 3.5, 14, 7.5],
-        "circle-color": riskColorExpression(dark),
-        "circle-stroke-width": 1.5,
-        "circle-stroke-color": haloColor(dark),
+        "icon-color": riskColorExpression(dark),
+        "icon-halo-width": 1.5,
+        "icon-halo-color": haloColor(dark),
       },
     });
   }
