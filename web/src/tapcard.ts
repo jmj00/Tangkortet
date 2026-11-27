@@ -42,6 +42,9 @@ export type PinSource =
 export interface TapCardHooks {
   onShowRisk(): void;
   onShowSpecies(): void;
+  /** The pin's place line was drawn for the first time or changed (the place
+   * lookup and the coast answer arrive after the pin). */
+  onPlace?(pin: [number, number], label: string, source: PinSource): void;
 }
 
 export const EMPTY_TEXT = "Tryk på kortet ved kysten for at sætte en nål.";
@@ -165,6 +168,8 @@ export class TapCard {
   /** The level last announced for this pin, so a redraw is not repeated. */
   private announcedLevel: Level | null = null;
   private placeAnnounced = false;
+  /** The place line last reported through hooks.onPlace. */
+  private reportedPlace: string | null = null;
   private queued: string[] = [];
   private announceTimer: number | undefined;
 
@@ -183,7 +188,7 @@ export class TapCard {
 
   constructor(
     private readonly root: HTMLElement,
-    hooks: TapCardHooks,
+    private readonly hooks: TapCardHooks,
   ) {
     root.classList.add("tapcard");
     // The card is not a live region itself (it redraws as answers arrive);
@@ -247,6 +252,7 @@ export class TapCard {
     this.focusText = null;
     this.announcedLevel = null;
     this.placeAnnounced = false;
+    this.reportedPlace = null;
     // nothing said about the last pin may be read out after this one
     window.clearTimeout(this.announceTimer);
     this.queued = [];
@@ -361,7 +367,12 @@ export class TapCard {
       this.coordsEl.textContent = "";
       return;
     }
-    const line = this.focusText ?? this.placeLine();
+    const place = this.placeLine();
+    if (place !== this.reportedPlace) {
+      this.reportedPlace = place;
+      this.hooks.onPlace?.(pin, place, this.source);
+    }
+    const line = this.focusText ?? place;
     this.where.dataset.focus = String(this.focusText !== null);
     this.placeEl.textContent = line;
     const coords = coordsText(pin);

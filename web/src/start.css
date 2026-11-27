@@ -339,6 +339,117 @@
   margin-top: -0.6rem;
 }
 
+/* --- home view: "Se igen", the place remembered on this device -------------
+   (lastplace.ts; shown through data-lastplace on #app, which index.html's
+   inline script sets before the first paint.) Under the first way in, and
+   lighter than it: a shortcut for a return visit, not a fourth way in. */
+#app:not([data-lastplace]) .lastplace {
+  display: none;
+}
+
+.lastplace {
+  --lastplace-line: color-mix(in srgb, var(--accent) 35%, var(--border));
+  display: flex;
+  align-items: stretch;
+  margin-top: 0.4rem;
+  border: 1px solid var(--lastplace-line);
+  border-radius: var(--start-radius);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.lastplace__go,
+.lastplace__forget {
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lastplace__go {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.45rem 0.5rem 0.45rem 0.9rem;
+  border-radius: var(--start-radius) 0 0 var(--start-radius);
+  color: var(--ink);
+  text-align: left;
+}
+
+.lastplace__go svg {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lastplace__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.lastplace__title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.lastplace__sub {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.lastplace__forget {
+  flex: none;
+  min-width: 2.75rem;
+  padding: 0 0.85rem;
+  border-left: 1px solid var(--lastplace-line);
+  border-radius: 0 var(--start-radius) var(--start-radius) 0;
+  color: var(--link);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Low screens and large text: one line under the name, so the ways in below
+   keep their place. What stays is the line about the device; that the risk is
+   assessed anew shows on the next screen. */
+@media (max-height: 700px) {
+  .lastplace__fresh {
+    display: none;
+  }
+}
+
+#start[data-compact] .lastplace__fresh {
+  display: none;
+}
+
+@media (hover: hover) {
+  .lastplace__go:hover,
+  .lastplace__forget:hover {
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+}
+
+.lastplace__go:focus-visible,
+.lastplace__forget:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 /* --- home view: the map, plainly ------------------------------------------- */
 /* Sidebar only: the map beside the layer can be clicked. */
 .start__maphint {

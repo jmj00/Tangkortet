@@ -44,7 +44,17 @@
             var art = /^[a-z-]+$/.test(params.get("art") || "");
             show = !validPin && !art;
           }
-          if (show) document.getElementById("app").setAttribute("data-start", "home");
+          if (!show) return;
+          var app = document.getElementById("app");
+          app.setAttribute("data-start", "home");
+          // Room for the "Se igen" card (src/lastplace.ts) when this device
+          // remembers a place, so nothing moves when src/start.ts fills it in.
+          try {
+            if (localStorage.getItem("tangkortet.lastplace"))
+              app.setAttribute("data-lastplace", "");
+          } catch (e) {
+            // storage blocked: nothing is remembered
+          }
         })();
       </script>
       <h1 class="sr-only">Tangkortet – tang langs de danske kyster</h1>
@@ -93,6 +103,33 @@
                       <circle class="flow__pin-eye" cx="48" cy="35.5" r="5" />
                     </svg>
                   </button>
+                  <!-- "Seneste sted": shown (data-lastplace on #app) when this
+                       device remembers a place; src/start.ts fills in its name.
+                       Only the place is remembered, never a verdict. -->
+                  <div class="lastplace">
+                    <button type="button" class="lastplace__go" id="start-lastplace-go">
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" />
+                        <path d="M4.2 4.2v3.6h3.6" />
+                        <path d="M12 8v4.3l2.8 1.7" />
+                      </svg>
+                      <span class="lastplace__text">
+                        <span class="lastplace__title" id="start-lastplace-title"></span>
+                        <span class="lastplace__sub"
+                          ><span class="lastplace__fresh">Risikoen vurderes på ny. </span>Stedet
+                          gemmes kun på din enhed.</span
+                        >
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      class="lastplace__forget"
+                      id="start-lastplace-forget"
+                      aria-label="Glem stedet"
+                    >
+                      Glem
+                    </button>
+                  </div>
                 </li>
                 <li class="start__flow">
                   <button type="button" class="flow" data-flow="species">
@@ -147,6 +184,7 @@
                 </svg>
               </a>
               <div class="start__welcome" id="start-welcome"></div>
+              <p class="sr-only" role="status" id="start-lastplace-status"></p>
             </div>
             <div class="start__view" data-view="place" hidden></div>
             <div class="start__view" data-view="species" hidden></div>

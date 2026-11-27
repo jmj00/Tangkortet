@@ -5,6 +5,7 @@ import {
   locateErrorMessage,
   LOCATION_DENIED_MESSAGE,
   LOCATION_FAILED_MESSAGE,
+  watchLocatePermission,
 } from "./locate";
 
 // From Svampekortet (624fb8b, web/src/locate.test.ts), plus the messages.
@@ -47,5 +48,56 @@ describe("locateErrorMessage", () => {
     expect(LOCATION_DENIED_MESSAGE).toBe(
       "Placering er slået fra for siden. Slå den til i browserens eller enhedens indstillinger, eller zoom ind, og tryk på kysten for at sætte en nål.",
     );
+  });
+});
+
+describe("watchLocatePermission", () => {
+  type Query = (d: PermissionDescriptor) => Promise<PermissionStatus>;
+  const status = (state: string): PermissionStatus =>
+    ({ state, onchange: null }) as unknown as PermissionStatus;
+  const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("reports the state, asking for geolocation only", async () => {
+    const seen: string[] = [];
+    const names: string[] = [];
+    const query: Query = (d) => {
+      names.push(d.name);
+      return Promise.resolve(status("denied"));
+    };
+    watchLocatePermission((s) => seen.push(s), { permissions: { query } });
+    await flush();
+    expect(names).toEqual(["geolocation"]);
+    expect(seen).toEqual(["denied"]);
+  });
+
+  it("reports a change (the site is allowed again in the settings)", async () => {
+    const seen: string[] = [];
+    const st = status("denied") as { state: string; onchange: (() => void) | null };
+    const query: Query = () => Promise.resolve(st as unknown as PermissionStatus);
+    watchLocatePermission((s) => seen.push(s), { permissions: { query } });
+    await flush();
+    st.state = "granted";
+    st.onchange?.();
+    expect(seen).toEqual(["denied", "granted"]);
+  });
+
+  it("reports nothing without the Permissions API, or when it refuses the question", async () => {
+    const seen: string[] = [];
+    const report = (s: string): void => void seen.push(s);
+    watchLocatePermission(report, {});
+    watchLocatePermission(report, undefined);
+    // older Safari: rejects, or throws, for a name it does not know
+    watchLocatePermission(report, {
+      permissions: { query: () => Promise.reject(new TypeError("unknown")) },
+    });
+    watchLocatePermission(report, {
+      permissions: {
+        query: () => {
+          throw new TypeError("unknown");
+        },
+      },
+    });
+    await flush();
+    expect(seen).toEqual([]);
   });
 });

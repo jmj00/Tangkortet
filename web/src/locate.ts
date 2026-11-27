@@ -62,3 +62,27 @@ export const LOCATION_UNSUPPORTED_MESSAGE =
 export function locateErrorMessage(code: number): string {
   return code === 1 ? LOCATION_DENIED_MESSAGE : LOCATION_FAILED_MESSAGE;
 }
+
+/** The Permissions API's word on geolocation, now and whenever it changes
+ * (the user allows or blocks the site in the browser's settings). Asking this
+ * never shows the permission prompt. Where the API is missing or does not
+ * know "geolocation" (older Safari), nothing is reported and the app behaves
+ * as if it had not asked. */
+export function watchLocatePermission(
+  report: (state: string) => void,
+  nav: { permissions?: Pick<Permissions, "query"> } | undefined = globalThis.navigator,
+): void {
+  try {
+    const asked = nav?.permissions?.query({ name: "geolocation" });
+    if (!asked) return;
+    asked.then(
+      (status) => {
+        report(status.state);
+        status.onchange = () => report(status.state);
+      },
+      () => {},
+    );
+  } catch {
+    // an old browser that throws on an unknown permission name
+  }
+}

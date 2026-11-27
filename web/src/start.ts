@@ -8,7 +8,9 @@
 //
 // Three views, switched through data-start on #app (absent = closed):
 //   home     the ways in, the way straight to the map, the welcome text, and
-//            the safety line and "Råd og regler" pinned underneath
+//            the safety line and "Råd og regler" pinned underneath; under
+//            the first way in, the place this device remembers from last
+//            time ("Se igen: …", lastplace.ts), when there is one
 //   place    "where?" for "Kan jeg sanke her?" and "Find en strand": my
 //            position, the place search (placesearch.ts, the same search as
 //            the main field), or a tap on the map (on a phone this view is a
@@ -26,6 +28,8 @@ import type { Combobox } from "./addresscombo";
 import { fitCamera, prefersReducedMotion, type Padding } from "./camera";
 import { h } from "./dom";
 import { parseHash } from "./hash";
+import { lastPlaceAsPlace, lastPlaceTitle, type LastPlace } from "./lastplace";
+import { watchLocatePermission } from "./locate";
 import { DENMARK_BOUNDS, type MapBundle } from "./map";
 import { readNavState, type StartSnap } from "./nav";
 import { tapAgainMessage } from "./tapzoom";
@@ -38,7 +42,10 @@ import {
   entryStep,
   escapeFrom,
   fromStartSnap,
+  LOCATE_DENIED_UPFRONT,
+  locateLeads,
   locateMessage,
+  locateStance,
   mapTapLanding,
   pickerGroups,
   placeFocus,
@@ -48,6 +55,7 @@ import {
   type Entry,
   type Landing,
   type LocateResult,
+  type LocateStance,
   type PlaceFlow,
   type PlaceOption,
   type StartView,
@@ -63,6 +71,10 @@ export interface StartDeps {
   manifest: Promise<Manifest>;
   /** The pin and what the readout calls it, or null without one. */
   getPin(): { lngLat: [number, number]; label: string } | null;
+  /** The place this device remembers from last time (lastplace.ts), or null. */
+  lastPlace(): LastPlace | null;
+  /** "Glem": forget it, and do not store the pin as it is now again. */
+  forgetLastPlace(): void;
   /** Give up on a position that has not arrived yet (locate.ts gate). */
   cancelLocate(): void;
   /** Go into the main interface (main.ts). The layer is already closed. */
@@ -182,6 +194,34 @@ export function initStart(deps: StartDeps): StartScreen {
   const homeMapHint = document.getElementById("start-maphint-text") as HTMLElement;
   const homeMapHintText = homeMapHint.textContent ?? "";
 
+  // --- "Seneste sted": the place remembered on this device -------------------
+  // One tap from the home view to that place on Risiko. Only the place is
+  // remembered: main.ts sets the pin as for any other, and the verdict is
+  // worked out anew. The markup is static (index.html, whose inline script
+  // makes room for the card before the first paint); this fills it in.
+
+  const lastGo = document.getElementById("start-lastplace-go") as HTMLButtonElement;
+  const lastTitle = document.getElementById("start-lastplace-title") as HTMLElement;
+  const lastForget = document.getElementById("start-lastplace-forget") as HTMLButtonElement;
+  const lastStatus = document.getElementById("start-lastplace-status") as HTMLElement;
+  let last: LastPlace | null = null;
+
+  function showLastPlace(): void {
+    last = deps.lastPlace();
+    app.toggleAttribute("data-lastplace", last !== null);
+    lastTitle.textContent = last ? lastPlaceTitle(last) : "";
+  }
+  lastGo.addEventListener("click", () => {
+    if (last) leave({ kind: "risk", place: lastPlaceAsPlace(last) });
+  });
+  lastForget.addEventListener("click", () => {
+    deps.forgetLastPlace();
+    showLastPlace();
+    lastStatus.textContent = "Stedet er glemt.";
+    // the card is gone: on to the way in it sat under
+    flowButton("risk")?.focus({ preventScroll: true });
+  });
+
   // --- the layer itself -----------------------------------------------------
 
   function applyInert(): void {
@@ -197,6 +237,8 @@ export function initStart(deps: StartDeps): StartScreen {
   function setView(next: StartView | null): void {
     if (next !== view) expandSafety(false);
     view = next;
+    if (next === "home") showLastPlace();
+    else lastStatus.textContent = "";
     if (next) {
       app.dataset.start = next;
       for (const [name, element] of Object.entries(views)) element.hidden = name !== next;
@@ -521,21 +563,19 @@ export function initStart(deps: StartDeps): StartScreen {
     });
   });
 
-  function showPlace(flow: PlaceFlow): void {
-    stopLocating();
-    combobox?.close();
-    pending = flow;
-    const copy = PLACE_COPY[flow];
-    placeTitle.textContent = copy.title;
-    placeLead.textContent = copy.lead;
-    say(null);
-    searchField.classList.remove("is-suggested");
-    searchInput.value = "";
-    locateButton.classList.toggle("place__option--primary", flow === "risk");
-    mapHintText.textContent =
-      verb() === "klik"
-        ? "Du kan også zoome ind på kortet og klikke på kysten."
-        : "Du kan også zoome ind på kortet under dette felt og trykke på kysten.";
+  // What the browser says about the position without being asked (the
+  // Permissions API; asking it never shows the prompt). Where it has already
+  // refused, the step leads with the search, and "Brug min placering" steps
+  // back with the way to turn it on again said from the start.
+  let stance: LocateStance = "offer";
+
+  /** The step's options, in the order and weight the flow and the stance give. */
+  function layoutPlace(flow: PlaceFlow): void {
+    const denied = stance === "denied";
+    locateButton.classList.toggle("place__option--primary", locateLeads(flow, stance));
+    delete locateButton.dataset.state;
+    say(denied ? LOCATE_DENIED_UPFRONT : null);
+    searchField.classList.toggle("is-suggested", denied);
     const pin = deps.getPin();
     keepSub.textContent = pin?.label ?? "";
     const parts: Record<PlaceOption, HTMLElement[]> = {
@@ -544,7 +584,41 @@ export function initStart(deps: StartDeps): StartScreen {
       search: [searchField],
       map: [mapHint],
     };
-    placeOptionsBox.replaceChildren(...placeOptions(flow, pin !== null).flatMap((o) => parts[o]));
+    const focused = document.activeElement;
+    placeOptionsBox.replaceChildren(
+      ...placeOptions(flow, pin !== null, stance).flatMap((o) => parts[o]),
+    );
+    // moving a focused element drops its focus
+    if (focused instanceof HTMLElement && placeOptionsBox.contains(focused)) {
+      focused.focus({ preventScroll: true });
+    }
+  }
+
+  watchLocatePermission((state) => {
+    const next = locateStance(state);
+    if (next === stance) return;
+    stance = next;
+    // The step is open: redo it, unless a press is still waiting for its
+    // answer or has just been refused (that message already says it all).
+    if (view !== "place" || !pending || locating) return;
+    if (next === "denied" && locateButton.dataset.state === "failed") return;
+    layoutPlace(pending);
+    aimMap(); // the card changed height: keep the map's middle below it
+  });
+
+  function showPlace(flow: PlaceFlow): void {
+    stopLocating();
+    combobox?.close();
+    pending = flow;
+    const copy = PLACE_COPY[flow];
+    placeTitle.textContent = copy.title;
+    placeLead.textContent = copy.lead;
+    searchInput.value = "";
+    mapHintText.textContent =
+      verb() === "klik"
+        ? "Du kan også zoome ind på kortet og klikke på kysten."
+        : "Du kan også zoome ind på kortet under dette felt og trykke på kysten.";
+    layoutPlace(flow);
     setView("place");
     if (placeFocus(flow) === "search") searchInput.focus({ preventScroll: true });
     else placeTitle.focus({ preventScroll: true });

@@ -20,6 +20,7 @@ import {
   showObservations,
   showRisk,
 } from "./layers";
+import { forgetLastPlace, makeLastPlace, readLastPlace, writeLastPlace } from "./lastplace";
 import { createLocateGate, locateErrorMessage, LOCATION_UNSUPPORTED_MESSAGE } from "./locate";
 import { createMap, DENMARK_BOUNDS, type MapBundle } from "./map";
 import { legendInsets } from "./maplegend";
@@ -62,6 +63,9 @@ let riskPanel: RiskPanel | null = null;
 let pin: [number, number] | null = null;
 let marker: maplibregl.Marker | null = null;
 let framedSlug: string | null = null;
+/** "Glem" was pressed (start.ts): the pin as it stands is not stored again;
+ * the next pin is. */
+let placeForgotten = false;
 /** The Risiko tab's search radius, as it last reported it (riskpanel.ts). */
 let riskRadiusM = 2000;
 /** Resolves when a startup flight (from a shared link) has landed. */
@@ -265,6 +269,13 @@ function showTab(tab: Tab): void {
 const tapCard = new TapCard(readout, {
   onShowRisk: () => showTab("risiko"),
   onShowSpecies: () => showTab("arter"),
+  // "Seneste sted" (lastplace.ts): the pin and its name as the card shows it,
+  // kept on this device for the start screen's "Se igen". Only the place: no
+  // verdict is ever stored. A shared link's pin is not the user's own choice.
+  onPlace: (p, label, source) => {
+    if (placeForgotten || source.kind === "link") return;
+    writeLastPlace(makeLastPlace(p, label, source.kind, Date.now()));
+  },
 });
 
 // --- shareable links (hash.ts) ---
@@ -398,6 +409,7 @@ function placeMarker(map: maplibregl.Map, lib: typeof import("maplibre-gl")): vo
 
 function setPin(lngLat: [number, number], source: PinSource): void {
   pin = lngLat;
+  placeForgotten = false;
   tapCard.setPin(lngLat, source);
   if (payloadFailed) payloadMissing(lngLat);
   applyPin(lngLat);
@@ -676,7 +688,8 @@ function landFromStart(landing: Landing): void {
   const place = landing.kind === "risk" || landing.kind === "beach" ? landing.place : undefined;
   if (place && (place.lngLat[0] !== pin?.[0] || place.lngLat[1] !== pin?.[1])) {
     locateGate.superseded(); // the user picked a place; a late position must not undo it
-    setPin(place.lngLat, { kind: "search", label: place.label });
+    // a remembered spot without a name of its own is looked up like a tap
+    setPin(place.lngLat, place.lookup ? { kind: "tap" } : { kind: "search", label: place.label });
   }
   if (target.tab) setTab(target.tab);
   writeHash();
@@ -702,6 +715,11 @@ const start = initStart({
   map: mapReady,
   manifest: manifestReady,
   getPin: () => (pin ? { lngLat: pin, label: tapCard.placeLabel() ?? "" } : null),
+  lastPlace: () => readLastPlace(),
+  forgetLastPlace: () => {
+    placeForgotten = true;
+    forgetLastPlace();
+  },
   cancelLocate: () => locateGate.superseded(),
   enter: landFromStart,
   onNavigate: () => navigation?.record(),

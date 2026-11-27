@@ -22,6 +22,11 @@ export function openAbout(manifest: Manifest | null): void {
       "Appen siger aldrig, at et sted eller en tang er sikker at spise. Felter markeret “foreløbig” eller “afventer ekspert” er endnu ikke gennemgået af en fagperson.",
     ),
     ...welcomeText(),
+    h(
+      "p",
+      {},
+      "Det sted, du sidst satte nålen, gemmes kun på din enhed, så du kan se det igen fra forsiden. Tryk “Glem” dér for at slette det.",
+    ),
     h("h3", {}, "Data"),
     h(
       "ul",

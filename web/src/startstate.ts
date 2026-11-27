@@ -81,10 +81,21 @@ export type PlaceOption = "keep" | "locate" | "search" | "map";
  * search. With a pin already set, keeping it is offered before anything else.
  * The map is always there (a tap on it answers too).
  */
-export function placeOptions(flow: PlaceFlow, hasPin: boolean): PlaceOption[] {
-  const ways: PlaceOption[] =
-    flow === "risk" ? ["locate", "search", "map"] : ["search", "locate", "map"];
+export function placeOptions(
+  flow: PlaceFlow,
+  hasPin: boolean,
+  stance: LocateStance = "offer",
+): PlaceOption[] {
+  const ways: PlaceOption[] = locateLeads(flow, stance)
+    ? ["locate", "search", "map"]
+    : ["search", "locate", "map"];
   return hasPin ? ["keep", ...ways] : ways;
+}
+
+/** Whether "Brug min placering" is the step's first and primary answer: in
+ * "Kan jeg sanke her?", unless the browser has said it will refuse. */
+export function locateLeads(flow: PlaceFlow, stance: LocateStance = "offer"): boolean {
+  return flow === "risk" && stance === "offer";
 }
 
 /** Where focus goes when the place step opens: the heading (read first, then
@@ -99,6 +110,9 @@ export interface Place {
   label: string;
   /** How close to fly for a searched place. */
   zoom: number;
+  /** A spot without a name of its own (a remembered tap, lastplace.ts): the
+   * pin's card looks its place up, as for a tap on the map. */
+  lookup?: boolean;
 }
 
 /** Going into the main interface. `place` absent: the pin as it is. */
@@ -170,6 +184,21 @@ export function fromStartSnap(snap: Exclude<StartSnap, null>): {
 // --- "my location" ----------------------------------------------------------
 
 export type LocateResult = "ok" | "denied" | "unavailable";
+
+/** What is known, without asking, about the position: "denied" when the
+ * browser says the site may not have it (the Permissions API), else "offer". */
+export type LocateStance = "offer" | "denied";
+
+/** From the Permissions API's state for geolocation. Only a known refusal
+ * changes anything: "granted", "prompt", a browser without the API (null)
+ * and any state not known today all leave the place step as it is. */
+export function locateStance(permission: string | null | undefined): LocateStance {
+  return permission === "denied" ? "denied" : "offer";
+}
+
+/** Said under "Brug min placering" from the start when the browser has
+ * already refused: the same words as after a refused press (locate.ts). */
+export const LOCATE_DENIED_UPFRONT = `${LOCATION_DENIED_LEAD} ${LOCATION_ENABLE_HINT}.`;
 
 /** What the place step says when the position does not come: how to get it
  * back (the main map's words, locate.ts), and the search as the next step.
