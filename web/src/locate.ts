@@ -41,10 +41,14 @@ export function createLocateGate(): LocateGate {
   };
 }
 
+/** How to get the position back after a refusal; the start screen says it too
+ * (startstate.ts locateMessage). */
+export const LOCATION_DENIED_LEAD = "Placering er slået fra for siden.";
+export const LOCATION_ENABLE_HINT = "Slå den til i browserens indstillinger";
+
 /** Said when the browser refuses (permission denied): otherwise the button
  * would just do nothing. */
-export const LOCATION_DENIED_MESSAGE =
-  "Placering er slået fra for siden. Slå den til i browserens indstillinger, eller zoom ind, og tryk på kysten for at sætte en nål.";
+export const LOCATION_DENIED_MESSAGE = `${LOCATION_DENIED_LEAD} ${LOCATION_ENABLE_HINT}, eller zoom ind, og tryk på kysten for at sætte en nål.`;
 
 /** Said when the position could not be found (no fix, or it took too long). */
 export const LOCATION_FAILED_MESSAGE =

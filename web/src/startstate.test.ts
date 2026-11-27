@@ -17,6 +17,7 @@ import {
   shouldShowStart,
   toStartSnap,
 } from "./startstate";
+import { LOCATION_DENIED_LEAD, LOCATION_DENIED_MESSAGE, LOCATION_ENABLE_HINT } from "./locate";
 
 describe("shouldShowStart", () => {
   const show = (hash: string, search = ""): boolean => shouldShowStart(parseHash(hash), search);
@@ -121,10 +122,23 @@ describe("history snapshots", () => {
 });
 
 describe("locateMessage", () => {
-  it("points at the other ways, with the device's verb", () => {
-    expect(locateMessage("denied", "tryk")).toMatch(/slået fra.*tryk på kysten/);
-    expect(locateMessage("unavailable", "klik")).toMatch(/kunne ikke finde.*klik på kysten/);
-    expect(locateMessage("slow", "tryk")).toMatch(/længere end ventet/);
+  it("says how to turn the position back on, and points at the search", () => {
+    expect(locateMessage("denied", "tryk")).toBe(
+      "Placering er slået fra for siden. Slå den til i browserens indstillinger – eller søg efter et sted i stedet.",
+    );
+    expect(locateMessage("unavailable", "klik")).toBe(
+      "Vi kunne ikke finde din placering. Tjek, at placering er slået til, og prøv igen – eller søg efter et sted i stedet.",
+    );
+  });
+
+  it("uses the main map's words for a refusal", () => {
+    expect(LOCATION_DENIED_MESSAGE.startsWith(LOCATION_DENIED_LEAD)).toBe(true);
+    expect(LOCATION_DENIED_MESSAGE).toContain(LOCATION_ENABLE_HINT);
+    expect(locateMessage("denied", "tryk")).toContain(LOCATION_ENABLE_HINT);
+  });
+
+  it("points at the other ways when slow, with the device's verb", () => {
+    expect(locateMessage("slow", "tryk")).toMatch(/længere end ventet.*tryk på kysten/);
   });
 });
 

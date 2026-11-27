@@ -5,6 +5,7 @@
 // web/src/startstate.ts); the decisions are Tangkortet's.
 
 import type { HashState, Tab } from "./hash";
+import { LOCATION_DENIED_LEAD, LOCATION_ENABLE_HINT } from "./locate";
 import type { NavState, StartSnap } from "./nav";
 import { GROUP_PLURAL, GROUPS } from "./species";
 import { shownName, type SpeciesSummary } from "./types";
@@ -170,18 +171,19 @@ export function fromStartSnap(snap: Exclude<StartSnap, null>): {
 
 export type LocateResult = "ok" | "denied" | "unavailable";
 
-/** What the place step says when the position does not come. Each points at
- * the other ways to answer. */
+/** What the place step says when the position does not come: how to get it
+ * back (the main map's words, locate.ts), and the search as the next step.
+ * The map tap is the hint under the search field, always shown in this step. */
 export function locateMessage(
   result: Exclude<LocateResult, "ok"> | "slow",
   verb: "tryk" | "klik",
 ): string {
-  const others = `Søg en by eller en strand i stedet, eller zoom ind, og ${verb} på kysten.`;
+  const search = "søg efter et sted i stedet.";
   switch (result) {
     case "denied":
-      return `Placering er slået fra for siden. ${others}`;
+      return `${LOCATION_DENIED_LEAD} ${LOCATION_ENABLE_HINT} – eller ${search}`;
     case "unavailable":
-      return `Vi kunne ikke finde din placering. ${others}`;
+      return `Vi kunne ikke finde din placering. Tjek, at placering er slået til, og prøv igen – eller ${search}`;
     case "slow":
       return `Det tager længere end ventet. Søg en by eller en strand i stedet – eller zoom ind, og ${verb} på kysten.`;
   }
