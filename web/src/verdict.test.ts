@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { RiskItem } from "./risk";
 import { STREAM_RADIUS_M } from "./live";
-import { evaluate, RULES } from "./verdict";
+import {
+  evaluate,
+  GREEN_INCOMPLETE_TEXT,
+  LEVEL_TEXT,
+  RULES,
+  UNKNOWN_UNCHECKED_TEXT,
+  verdictWords,
+} from "./verdict";
 
 const NONE = { names: [], unnamed: 0 };
 
@@ -110,5 +117,184 @@ describe("traffic light", () => {
     for (const r of RULES.rules.filter((r) => r.type === "stream")) {
       expect(r.within_m).toBe(STREAM_RADIUS_M);
     }
+  });
+});
+
+describe("the traffic light with missing data", () => {
+  const unchecked = (v: ReturnType<typeof evaluate>) => v.unchecked.map((r) => r.id);
+  const pending = (v: ReturnType<typeof evaluate>) => v.pending.map((r) => r.id);
+
+  it("is not green while a red rule is unchecked: it cannot be judged", () => {
+    // the rain did not come (DMI failed, offline, no station): both after-rain
+    // red rules are open
+    const v = evaluate({ items: [], rain48: null, soilV2: 0, streams: NONE });
+    expect(v.level).toBe("unknown");
+    expect(v.unknownBecause).toBe("unchecked");
+    expect(v.incomplete).toBe(false);
+    expect(unchecked(v)).toEqual(["overloeb_regn", "vandloeb_regn", "regn"]);
+    expect(v.unchecked.some((r) => r.level === "red")).toBe(true);
+    const words = verdictWords(v);
+    expect(words.title).toBe("Kan ikke vurderes – ikke alle kilder kunne tjekkes");
+    expect(words).toMatchObject({ ...UNKNOWN_UNCHECKED_TEXT, provisional: true });
+  });
+
+  it("is the same when every live source failed", () => {
+    const v = evaluate({ items: [], rain48: null, soilV2: null, streams: null });
+    expect(v.level).toBe("unknown");
+    expect(unchecked(v)).toEqual(["overloeb_regn", "vandloeb_regn", "vandloeb", "jord_v2", "regn"]);
+  });
+
+  it("keeps the old words when the mapped sources themselves are missing", () => {
+    const v = evaluate({ items: null, rain48: 0, soilV2: 0, streams: NONE });
+    expect(v.level).toBe("unknown");
+    expect(v.unknownBecause).toBe("sources");
+    expect(verdictWords(v)).toEqual({ ...LEVEL_TEXT.unknown, provisional: false });
+  });
+
+  it("stays green with only yellow rules unchecked, and says so", () => {
+    for (const input of [
+      { items: [], rain48: 0, soilV2: null, streams: NONE }, // the soil query failed
+      { items: [], rain48: 0, soilV2: 0, streams: null }, // the named-stream query failed
+    ]) {
+      const v = evaluate(input);
+      expect(v.level).toBe("green");
+      expect(v.incomplete).toBe(true);
+      expect(v.unchecked.length).toBeGreaterThan(0);
+      expect(v.unchecked.every((r) => r.level === "yellow")).toBe(true);
+      const words = verdictWords(v);
+      expect(words).toMatchObject({ ...GREEN_INCOMPLETE_TEXT, provisional: true });
+      expect(words.text).toBe(
+        "Ingen af de tjekkede regler slår ud – nogle kunne ikke tjekkes. Det er ingen garanti.",
+      );
+      // never the unqualified claim
+      expect(words.text).not.toContain("Ingen af reglerne slår ud");
+    }
+  });
+
+  it("is a plain green only when every rule was checked", () => {
+    const v = evaluate({ items: [], rain48: 0, soilV2: 0, streams: NONE });
+    expect(v).toMatchObject({ level: "green", incomplete: false, unchecked: [], pending: [] });
+    expect(verdictWords(v)).toEqual({ ...LEVEL_TEXT.green, provisional: false });
+  });
+
+  it("keeps red and yellow as they are with rules unchecked", () => {
+    const red = evaluate({
+      items: [item("havne", 400, "Erhvervshavn")],
+      rain48: null,
+      soilV2: null,
+      streams: null,
+    });
+    expect(red.level).toBe("red");
+    expect(red.incomplete).toBe(false);
+    expect(ids(red)).toEqual(["erhvervshavn_naer"]);
+    expect(unchecked(red)).toContain("overloeb_regn");
+    expect(verdictWords(red)).toEqual({ ...LEVEL_TEXT.red, provisional: false });
+
+    const yellow = evaluate({ items: [], rain48: null, soilV2: 2, streams: null });
+    expect(yellow.level).toBe("yellow");
+    expect(yellow.incomplete).toBe(false);
+    expect(unchecked(yellow)).toEqual(["overloeb_regn", "vandloeb_regn", "vandloeb", "regn"]);
+    expect(verdictWords(yellow)).toEqual({ ...LEVEL_TEXT.yellow, provisional: false });
+  });
+
+  it("counts a failed small-stream query as unchecked, not as none found", () => {
+    const dry = evaluate({
+      items: [],
+      rain48: 0,
+      soilV2: 0,
+      streams: NONE,
+      smallStreams: "failed",
+    });
+    expect(dry.level).toBe("green");
+    expect(dry.incomplete).toBe(true);
+    // dry weather: the after-rain rule cannot match anyway
+    expect(unchecked(dry)).toEqual(["vandloeb"]);
+    // after rain both stream rules are open (the rain rule itself makes it yellow)
+    const wet = evaluate({
+      items: [],
+      rain48: 12,
+      soilV2: 0,
+      streams: NONE,
+      smallStreams: "failed",
+    });
+    expect(wet.level).toBe("yellow");
+    expect(unchecked(wet)).toEqual(["vandloeb_regn", "vandloeb"]);
+    // with the rain unknown too, a red rule is open: no green
+    const noRain = evaluate({
+      items: [],
+      rain48: null,
+      soilV2: 0,
+      streams: NONE,
+      smallStreams: "failed",
+    });
+    expect(noRain.level).toBe("unknown");
+    expect(unchecked(noRain)).toContain("vandloeb");
+  });
+
+  it("does not need the small streams once a named watercourse is found", () => {
+    const v = evaluate({
+      items: [],
+      rain48: 0,
+      soilV2: 0,
+      streams: { names: ["Århus Å"], unnamed: 0 },
+      smallStreams: "failed",
+    });
+    expect(v.level).toBe("yellow");
+    expect(ids(v)).toEqual(["vandloeb"]);
+    expect(v.unchecked).toEqual([]);
+  });
+
+  it("never calls a source that is still loading unchecked", () => {
+    const loading = evaluate({
+      items: [],
+      rain48: 0,
+      soilV2: 0,
+      streams: NONE,
+      smallStreams: "pending",
+    });
+    // as before the slow query answers: green, with the rule listed as pending
+    expect(loading.level).toBe("green");
+    expect(loading.incomplete).toBe(false);
+    expect(loading.unchecked).toEqual([]);
+    expect(pending(loading)).toEqual(["vandloeb"]);
+    expect(verdictWords(loading)).toEqual({ ...LEVEL_TEXT.green, provisional: false });
+
+    const failed = evaluate({
+      items: [],
+      rain48: 0,
+      soilV2: 0,
+      streams: NONE,
+      smallStreams: "failed",
+    });
+    expect(failed.pending).toEqual([]);
+    expect(unchecked(failed)).toEqual(["vandloeb"]);
+
+    const answered = evaluate({
+      items: [],
+      rain48: 0,
+      soilV2: 0,
+      streams: NONE,
+      smallStreams: "ok",
+    });
+    expect(answered).toMatchObject({
+      level: "green",
+      incomplete: false,
+      unchecked: [],
+      pending: [],
+    });
+  });
+
+  it("never shows green while a red rule is still loading", () => {
+    // the only rule that can be pending and red needs rain, and rain is yellow itself
+    const v = evaluate({
+      items: [],
+      rain48: 12,
+      soilV2: 0,
+      streams: NONE,
+      smallStreams: "pending",
+    });
+    expect(v.level).toBe("yellow");
+    expect(pending(v)).toEqual(["vandloeb_regn", "vandloeb"]);
+    expect(v.unchecked).toEqual([]);
   });
 });

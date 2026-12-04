@@ -10,6 +10,8 @@ import {
   placeText,
   splitText,
   summarizeFinds,
+  verdictGap,
+  verdictSuffix,
   verdictText,
 } from "./tapcard";
 import type { ObservationRow, SpeciesDoc } from "./types";
@@ -35,11 +37,37 @@ describe("the pin's card", () => {
     expect(coordsText([10.219, 56.151])).toBe("56,1510° N, 10,2190° Ø");
   });
 
-  it("never shows green without saying it is no guarantee", () => {
-    expect(verdictText("green")).toMatch(/ingen garanti/);
-    expect(verdictText("pending")).toBe("Vurderer risiko…");
+  it("never shows a level that can reassure without saying it is no guarantee", () => {
+    expect(verdictText("green")).toBe("Grøn – få kendte risikokilder · ingen garanti");
+    expect(verdictText("yellow")).toBe("Gul – vær opmærksom · ingen garanti");
+  });
+
+  it("leaves the warning and the unknown as they are", () => {
+    expect(verdictText("red")).toBe("Rød – høj risiko");
     expect(verdictText("unknown")).toBe("Kan ikke vurderes");
-    expect(verdictText("red")).toMatch(/^Rød/);
+    expect(verdictText("pending")).toBe("Vurderer risiko…");
+    expect(verdictSuffix("red")).toBeNull();
+    expect(verdictSuffix("unknown")).toBeNull();
+    expect(verdictSuffix("pending")).toBeNull();
+  });
+
+  it("never shows a green with rules unchecked as a plain green", () => {
+    expect(verdictText("green", true)).toBe(
+      "Grøn – få kendte risikokilder · data mangler · ingen garanti",
+    );
+    expect(verdictGap("green", true)).toBe("· data mangler");
+    expect(verdictGap("green", false)).toBeNull();
+    expect(verdictText("green", false)).toBe(verdictText("green"));
+  });
+
+  it("marks only green: the other levels read the same with rules unchecked", () => {
+    expect(verdictText("red", true)).toBe("Rød – høj risiko");
+    expect(verdictText("yellow", true)).toBe("Gul – vær opmærksom · ingen garanti");
+    expect(verdictText("unknown", true)).toBe("Kan ikke vurderes");
+    // still loading is not "data mangler"
+    expect(verdictText("pending", true)).toBe("Vurderer risiko…");
+    for (const s of ["red", "yellow", "unknown", "pending"] as const)
+      expect(verdictGap(s, true)).toBeNull();
   });
 
   it("counts species near the pin, split so the parts add up", () => {

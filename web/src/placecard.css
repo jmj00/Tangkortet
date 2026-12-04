@@ -3,15 +3,21 @@
    card, and is quieter than they are: a small "Om stedet" heading, a small
    thumbnail of a fixed size, a sentence or two and the credits. */
 
-.place {
+/* Its own layout (the start screen's place step once lent it this through a
+   shared class name): a column with even gaps, and a little more room above. */
+.card.place {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.8rem;
   border-style: dashed;
 }
 
-.place:focus {
+.card.place:focus {
   outline: none;
 }
 
-.place:focus-visible {
+.card.place:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

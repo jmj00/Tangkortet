@@ -5,7 +5,15 @@
 // reasoning behind it.
 
 import "./coast.css";
-import { cellsFor, COAST_RADIUS_M, NONE_TEXT, summarize, type CoastSummary } from "./coast";
+import {
+  AWAY_FROM_COAST_TEXT,
+  awayFromCoast,
+  cellsFor,
+  COAST_RADIUS_M,
+  NONE_TEXT,
+  summarize,
+  type CoastSummary,
+} from "./coast";
 import { loadCoastCell, loadNameCell, loadPlaceInfo, loadRiskCell } from "./data";
 import {
   cellNames,
@@ -40,7 +48,7 @@ import { nearPlaces, placeCardElement, type NearPlace } from "./placecard";
 import { fetchRain, type RainSummary } from "./rain";
 import { groupNearby, riskItems, type GroupKey, type RiskItem } from "./risk";
 import type { Manifest } from "./types";
-import { evaluate, LEVEL_TEXT, RULES, type Level } from "./verdict";
+import { evaluate, RULES, verdictWords, type Level } from "./verdict";
 import {
   compass,
   daysAgo,
@@ -61,15 +69,25 @@ export const COAST_ROWS = 4;
 export const DISCLAIMER =
   "Kort og varslinger er værktøjer til at identificere potentielle risici – ikke en garanti for, at en lokalitet eller den indsamlede tang er fri for forurening.";
 
+/** The disclaimer as one quiet line under the traffic light (every level and
+ * while it is pending): in view together with the verdict without scrolling,
+ * on the phone's half sheet and at the top of the sidebar. */
+function verdictDisclaimer(): HTMLElement {
+  return h("p", { class: "disclaimer verdict__disclaimer" }, DISCLAIMER);
+}
+
 export interface RiskPanelHooks {
   onItems(pin: [number, number], radiusM: number, items: RiskItem[]): void;
   onFocus(item: RiskItem): void;
   /** The traffic light for `pin` each time the panel draws it ("pending"
-   * until its inputs have answered); the pin's card (tapcard.ts) shows it. */
-  onVerdict?(pin: [number, number], level: Level | "pending"): void;
+   * until its inputs have answered); the pin's card (tapcard.ts) shows it.
+   * `incomplete`: a green that stands with some rules unchecked. */
+  onVerdict?(pin: [number, number], level: Level | "pending", incomplete: boolean): void;
   /** "Kysten her" for `pin` as it arrives (null: no coast data for this
-   * area); the pin's card shows a line of it. */
-  onCoast?(pin: [number, number], coast: CoastState): void;
+   * area); the pin's card shows a line of it. `away`: the pin is away from
+   * the coast (coast.ts awayFromCoast), known once the sea query has
+   * answered too. */
+  onCoast?(pin: [number, number], coast: CoastState, away: boolean): void;
   /** The pin's header as the user sees it ("Ved Tuse Næs"): among places
    * about as near, the place card it names comes first. */
   pinHeader?(): string | null;
@@ -111,7 +129,11 @@ export class RiskPanel {
   private focusCoast = false;
   private abort: AbortController | null = null;
   /** The traffic light last reported through onVerdict, and for which pin. */
-  private reported: { pin: [number, number]; level: Level | "pending" } | null = null;
+  private reported: {
+    pin: [number, number];
+    level: Level | "pending";
+    incomplete: boolean;
+  } | null = null;
 
   constructor(
     private root: HTMLElement,
@@ -134,6 +156,7 @@ export class RiskPanel {
     this.items = this.rain = this.wind = this.water = this.soil = this.protectedAreas = "loading";
     this.coastMoreOpen = this.focusCoast = false;
     this.namedStreams = this.smallStreams = "loading";
+    this.sea = null; // the last pin's sea says nothing about this one
     this.render();
 
     const done =
@@ -156,7 +179,12 @@ export class RiskPanel {
     );
     void querySeaDirections(pin, signal)
       .then((sea) => {
-        this.sea = sea;
+        if (!signal.aborted) {
+          this.sea = sea;
+          // the inland notice does not wait for the wind
+          if (awayFromCoast(this.coast, sea)) this.hooks.onCoast?.(pin, this.coast, true);
+          this.render();
+        }
         return fetchWind(pin, signal, sea ? onshoreFrom(sea) : undefined);
       })
       .then(
@@ -187,7 +215,7 @@ export class RiskPanel {
     const set = (state: CoastState): void => {
       if (signal.aborted) return;
       this.coast = state;
-      this.hooks.onCoast?.(pin, state);
+      this.hooks.onCoast?.(pin, state, awayFromCoast(state, this.sea));
       this.render();
     };
     set("loading");
@@ -263,8 +291,9 @@ export class RiskPanel {
     const keepFocus = this.focusCoast || document.activeElement?.closest?.("#coast-card") != null;
     if (this.focusCoast && this.coast !== "loading") this.focusCoast = false;
     this.root.replaceChildren(
+      // the safety line is inside the verdict card, so it is in view with it;
+      // so is the inland notice, under it
       this.verdictCard(),
-      h("p", { class: "disclaimer" }, DISCLAIMER),
       ...(coast ? [coast] : []),
       this.rainCard(),
       this.windCard(),
@@ -315,23 +344,31 @@ export class RiskPanel {
     return el;
   }
 
-  /** Watercourses known so far; null if the named query failed. Small streams
-   * count once their (slow) query has answered. */
+  /** Watercourses found so far; null if the named query failed. Small streams
+   * count once their (slow) query has answered; whether "none found" covers
+   * them is smallState(). */
   private streams(): Streams | null {
     if (this.namedStreams === "loading" || this.namedStreams === null) return null;
     const small = this.smallStreams === "loading" ? null : this.smallStreams;
     return parseStreams(this.namedStreams, small);
   }
 
+  /** The small-stream query: still out, failed (an error, a timeout,
+   * offline), or answered. A failed one is not "none found". */
+  private smallState(): "ok" | "pending" | "failed" {
+    if (this.smallStreams === "loading") return "pending";
+    return this.smallStreams === null ? "failed" : "ok";
+  }
+
   /** Report the traffic light when it changes (a new pin, or an answer that
    * settles or changes it), not on every redraw. */
-  private emitVerdict(level: Level | "pending"): void {
+  private emitVerdict(level: Level | "pending", incomplete = false): void {
     const pin = this.pin;
     if (!pin) return;
     const last = this.reported;
-    if (last && last.pin === pin && last.level === level) return;
-    this.reported = { pin, level };
-    this.hooks.onVerdict?.(pin, level);
+    if (last && last.pin === pin && last.level === level && last.incomplete === incomplete) return;
+    this.reported = { pin, level, incomplete };
+    this.hooks.onVerdict?.(pin, level, incomplete);
   }
 
   private verdictCard(): HTMLElement {
@@ -341,7 +378,13 @@ export class RiskPanel {
     );
     if (!settled) {
       this.emitVerdict("pending");
-      return h("section", { class: "verdict verdict--pending" }, h("p", {}, "Vurderer…"));
+      return h(
+        "section",
+        { class: "verdict verdict--pending" },
+        h("p", {}, "Vurderer…"),
+        verdictDisclaimer(),
+        this.inlandNotice(),
+      );
     }
     const soil = this.soil as LiveResult<SoilSite> | "error";
     const rain = this.rain as RainSummary | null | "error";
@@ -351,9 +394,10 @@ export class RiskPanel {
       soilV2:
         soil !== "error" && soil.ok ? soil.items.filter((i) => i.level === "V2").length : null,
       streams: this.streams(),
+      smallStreams: this.smallState(),
     });
-    this.emitVerdict(verdict.level);
-    const text = LEVEL_TEXT[verdict.level];
+    this.emitVerdict(verdict.level, verdict.incomplete);
+    const text = verdictWords(verdict);
     return h(
       "section",
       { class: `verdict verdict--${verdict.level}` },
@@ -361,8 +405,22 @@ export class RiskPanel {
         "div",
         { class: "verdict__head" },
         h("span", { class: "verdict__light", "aria-hidden": "true" }),
-        h("div", {}, h("h3", {}, text.title), h("p", {}, text.text)),
+        h(
+          "div",
+          {},
+          h("h3", {}, text.title),
+          h(
+            "p",
+            {},
+            text.text,
+            ...(text.provisional
+              ? [" ", h("span", { class: "badge badge--provisional" }, "Foreløbig")]
+              : []),
+          ),
+        ),
       ),
+      verdictDisclaimer(),
+      this.inlandNotice(),
       verdict.reasons.length
         ? h(
             "ul",
@@ -394,7 +452,7 @@ export class RiskPanel {
         h(
           "p",
           { class: "note" },
-          "Rød, hvis én af de røde regler passer; gul, hvis én af de gule passer; ellers grøn. Kystvandets kemiske tilstand indgår ikke, fordi næsten alle danske kystvande har ikke-god kemisk tilstand. Strøm, vind og vandudskiftning indgår heller ikke – dem må du selv vurdere.",
+          "Rød, hvis én af de røde regler passer; gul, hvis én af de gule passer; ellers grøn. Kan en rød regel ikke tjekkes, og passer ingen anden regel, står der “Kan ikke vurderes” i stedet for grøn. Kystvandets kemiske tilstand indgår ikke, fordi næsten alle danske kystvande har ikke-god kemisk tilstand. Strøm, vind og vandudskiftning indgår heller ikke – dem må du selv vurdere.",
         ),
         h(
           "ul",
@@ -416,6 +474,22 @@ export class RiskPanel {
             "Udkast – reglerne er endnu ikke godkendt af en fagperson",
           )
         : h("p", { class: "note" }, "Reglerne er gennemgået af en fagperson (november 2026)."),
+    );
+  }
+
+  /** The pin is away from the coast (coast.ts awayFromCoast): said inside
+   * the verdict card, under the traffic light and the safety line, so neither
+   * moves when the notice arrives after them (it waits for the sea query).
+   * The traffic light is worked out as for any pin and is not changed by
+   * this. A notice about where the pin is, never about the place. */
+  private inlandNotice(): HTMLElement | null {
+    if (!awayFromCoast(this.coast, this.sea)) return null;
+    return h(
+      "p",
+      { class: "pin-notice", id: "pin-notice" },
+      h("span", { class: "pin-notice__text" }, AWAY_FROM_COAST_TEXT),
+      " ",
+      h("span", { class: "badge badge--provisional" }, "Foreløbig"),
     );
   }
 
@@ -737,9 +811,19 @@ export class RiskPanel {
               : null,
             ".",
           )
-        : h("p", {}, "Ingen kortlagte vandløb ved nålen."),
+        : // without the small-stream answer "none" is known only for the named ones
+          h(
+            "p",
+            {},
+            this.smallStreams === null
+              ? "Ingen større kortlagte vandløb ved nålen."
+              : "Ingen kortlagte vandløb ved nålen.",
+          ),
       this.smallStreams === "loading"
         ? h("p", { class: "loading" }, "Tjekker også mindre vandløb…")
+        : null,
+      this.smallStreams === null && found.names.length === 0
+        ? h("p", { class: "error" }, "Mindre vandløb kunne ikke tjekkes lige nu. Tjek selv kilden.")
         : null,
       h(
         "p",

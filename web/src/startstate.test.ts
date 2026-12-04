@@ -5,11 +5,18 @@ import {
   ENTRY_ORDER,
   entryStep,
   compactSafety,
+  connectionNotice,
+  DATA_FAILED_TEXT,
+  DATA_RETRY_TEXT,
+  OFFLINE_TEXT,
   escapeFrom,
   fromStartSnap,
   hasSkipParam,
   landingTarget,
+  LOCATE_DENIED_UPFRONT,
+  locateLeads,
   locateMessage,
+  locateStance,
   mapTapLanding,
   pickerGroups,
   placeFocus,
@@ -17,6 +24,7 @@ import {
   shouldShowStart,
   toStartSnap,
 } from "./startstate";
+import { LOCATION_DENIED_LEAD, LOCATION_DENIED_MESSAGE, LOCATION_ENABLE_HINT } from "./locate";
 
 describe("shouldShowStart", () => {
   const show = (hash: string, search = ""): boolean => shouldShowStart(parseHash(hash), search);
@@ -63,6 +71,23 @@ describe("the ways in", () => {
     expect(placeOptions("beach", false)).toEqual(["search", "locate", "map"]);
     expect(placeOptions("risk", true)).toEqual(["keep", "locate", "search", "map"]);
     expect(placeOptions("beach", true)[0]).toBe("keep");
+  });
+
+  it("leads with the search when the browser has already refused the position", () => {
+    expect(placeOptions("risk", false, "denied")).toEqual(["search", "locate", "map"]);
+    expect(placeOptions("risk", true, "denied")).toEqual(["keep", "search", "locate", "map"]);
+    // "Find en strand" led with the search already
+    expect(placeOptions("beach", false, "denied")).toEqual(placeOptions("beach", false));
+    // and is as before otherwise
+    expect(placeOptions("risk", false, "offer")).toEqual(placeOptions("risk", false));
+  });
+
+  it("makes 'Brug min placering' primary only in the risk flow, and not when refused", () => {
+    expect(locateLeads("risk")).toBe(true);
+    expect(locateLeads("risk", "offer")).toBe(true);
+    expect(locateLeads("risk", "denied")).toBe(false);
+    expect(locateLeads("beach", "offer")).toBe(false);
+    expect(locateLeads("beach", "denied")).toBe(false);
   });
 
   it("focuses the search for a beach, the heading otherwise", () => {
@@ -120,11 +145,47 @@ describe("history snapshots", () => {
   });
 });
 
+describe("locateStance", () => {
+  it("steps back only for a known refusal", () => {
+    expect(locateStance("denied")).toBe("denied");
+  });
+
+  it("behaves as today when allowed, not yet asked, or unknown", () => {
+    expect(locateStance("granted")).toBe("offer");
+    expect(locateStance("prompt")).toBe("offer");
+    // no Permissions API (older Safari), or a state not known today
+    expect(locateStance(null)).toBe("offer");
+    expect(locateStance(undefined)).toBe("offer");
+    expect(locateStance("")).toBe("offer");
+    expect(locateStance("something-new")).toBe("offer");
+  });
+
+  it("says up front how to turn the position back on, in the main map's words", () => {
+    expect(LOCATE_DENIED_UPFRONT).toBe(
+      "Placering er slået fra for siden. Slå den til i browserens eller enhedens indstillinger.",
+    );
+    expect(LOCATION_DENIED_MESSAGE).toContain(LOCATE_DENIED_UPFRONT.slice(0, -1));
+  });
+});
+
 describe("locateMessage", () => {
-  it("points at the other ways, with the device's verb", () => {
-    expect(locateMessage("denied", "tryk")).toMatch(/slået fra.*tryk på kysten/);
-    expect(locateMessage("unavailable", "klik")).toMatch(/kunne ikke finde.*klik på kysten/);
-    expect(locateMessage("slow", "tryk")).toMatch(/længere end ventet/);
+  it("says how to turn the position back on, and points at the search", () => {
+    expect(locateMessage("denied", "tryk")).toBe(
+      "Placering er slået fra for siden. Slå den til i browserens eller enhedens indstillinger – eller søg efter et sted i stedet.",
+    );
+    expect(locateMessage("unavailable", "klik")).toBe(
+      "Vi kunne ikke finde din placering. Tjek, at placering er slået til, og prøv igen – eller søg efter et sted i stedet.",
+    );
+  });
+
+  it("uses the main map's words for a refusal", () => {
+    expect(LOCATION_DENIED_MESSAGE.startsWith(LOCATION_DENIED_LEAD)).toBe(true);
+    expect(LOCATION_DENIED_MESSAGE).toContain(LOCATION_ENABLE_HINT);
+    expect(locateMessage("denied", "tryk")).toContain(LOCATION_ENABLE_HINT);
+  });
+
+  it("points at the other ways when slow, with the device's verb", () => {
+    expect(locateMessage("slow", "tryk")).toMatch(/længere end ventet.*tryk på kysten/);
   });
 });
 
@@ -180,6 +241,31 @@ describe("shouldShowStart on a reload", () => {
 
   it("treats a malformed pin as no pin", () => {
     expect(shouldShowStart(parseHash("#pin=abc"), "")).toBe(true);
+  });
+});
+
+describe("connectionNotice", () => {
+  it("says nothing while online with the data loaded", () => {
+    expect(connectionNotice(true, false)).toBeNull();
+  });
+
+  it("says offline first, also when that is why the data failed", () => {
+    expect(connectionNotice(false, false)).toBe(OFFLINE_TEXT);
+    expect(connectionNotice(false, true)).toBe(OFFLINE_TEXT);
+    expect(OFFLINE_TEXT).toBe("Du er offline – kortet og vurderingen kan mangle data.");
+  });
+
+  it("back online, a failed load is still said, with the way out", () => {
+    expect(connectionNotice(true, true)).toBe(DATA_FAILED_TEXT);
+    expect(DATA_FAILED_TEXT).toBe(
+      "Data kunne ikke hentes – kortet og vurderingen kan mangle data.",
+    );
+    // the way out is the button after it (start.ts)
+    expect(DATA_RETRY_TEXT).toBe("Prøv igen");
+  });
+
+  it("never calls what is shown complete", () => {
+    for (const text of [OFFLINE_TEXT, DATA_FAILED_TEXT]) expect(text).toContain("kan mangle data");
   });
 });
 

@@ -163,6 +163,12 @@
   min-width: 0;
 }
 
+/* "· ingen garanti" stays in one piece: when the pill wraps, the dot starts
+   the last line instead of hanging at the end of the one above. */
+.tapcard__no-guarantee {
+  white-space: nowrap;
+}
+
 .tapcard__text {
   display: flex;
   flex-direction: column;

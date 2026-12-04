@@ -41,10 +41,14 @@ export function createLocateGate(): LocateGate {
   };
 }
 
+/** How to get the position back after a refusal; the start screen says it too
+ * (startstate.ts locateMessage). */
+export const LOCATION_DENIED_LEAD = "Placering er slået fra for siden.";
+export const LOCATION_ENABLE_HINT = "Slå den til i browserens eller enhedens indstillinger";
+
 /** Said when the browser refuses (permission denied): otherwise the button
  * would just do nothing. */
-export const LOCATION_DENIED_MESSAGE =
-  "Placering er slået fra for siden. Slå den til i browserens indstillinger, eller zoom ind, og tryk på kysten for at sætte en nål.";
+export const LOCATION_DENIED_MESSAGE = `${LOCATION_DENIED_LEAD} ${LOCATION_ENABLE_HINT}, eller zoom ind, og tryk på kysten for at sætte en nål.`;
 
 /** Said when the position could not be found (no fix, or it took too long). */
 export const LOCATION_FAILED_MESSAGE =
@@ -57,4 +61,28 @@ export const LOCATION_UNSUPPORTED_MESSAGE =
 /** The message for a failed request, by GeolocationPositionError code. */
 export function locateErrorMessage(code: number): string {
   return code === 1 ? LOCATION_DENIED_MESSAGE : LOCATION_FAILED_MESSAGE;
+}
+
+/** The Permissions API's word on geolocation, now and whenever it changes
+ * (the user allows or blocks the site in the browser's settings). Asking this
+ * never shows the permission prompt. Where the API is missing or does not
+ * know "geolocation" (older Safari), nothing is reported and the app behaves
+ * as if it had not asked. */
+export function watchLocatePermission(
+  report: (state: string) => void,
+  nav: { permissions?: Pick<Permissions, "query"> } | undefined = globalThis.navigator,
+): void {
+  try {
+    const asked = nav?.permissions?.query({ name: "geolocation" });
+    if (!asked) return;
+    asked.then(
+      (status) => {
+        report(status.state);
+        status.onchange = () => report(status.state);
+      },
+      () => {},
+    );
+  } catch {
+    // an old browser that throws on an unknown permission name
+  }
 }

@@ -20,7 +20,7 @@ import { onNamedLand, seaName, shoreLine } from "./names";
 import { findsNear, NEAR_PIN_M } from "./species";
 import type { SpeciesDoc } from "./types";
 import type { CoastState } from "./riskpanel";
-import { LEVEL_TEXT, type Level } from "./verdict";
+import { DATA_MISSING, LEVEL_TEXT, type Level } from "./verdict";
 
 export type VerdictState = Level | "pending";
 
@@ -42,6 +42,9 @@ export type PinSource =
 export interface TapCardHooks {
   onShowRisk(): void;
   onShowSpecies(): void;
+  /** The pin's place line was drawn for the first time or changed (the place
+   * lookup and the coast answer arrive after the pin). */
+  onPlace?(pin: [number, number], label: string, source: PinSource): void;
 }
 
 export const EMPTY_TEXT = "Tryk på kortet ved kysten for at sætte en nål.";
@@ -66,11 +69,30 @@ export function placeText(place: NearestPlace | null, onLand = false): string | 
   return `${formatDistance(place.distanceM)} fra ${name}`;
 }
 
-/** The traffic light in a few words. Green always says it is no guarantee. */
-export function verdictText(state: VerdictState): string {
+/** What the levels that can reassure add to their title. */
+export const NO_GUARANTEE = "· ingen garanti";
+
+/** Green and yellow can read as a go-ahead, so they say they are no
+ * guarantee; red and "kan ikke vurderes" cannot, and stay as they are (on
+ * red the words would weaken the warning). */
+export function verdictSuffix(state: VerdictState): string | null {
+  return state === "green" || state === "yellow" ? NO_GUARANTEE : null;
+}
+
+/** What a green that stands with some rules unchecked (verdict.ts
+ * `incomplete`) says before "ingen garanti": it is never shown as a plain
+ * green. Only green can be incomplete. */
+export function verdictGap(state: VerdictState, incomplete: boolean): string | null {
+  return state === "green" && incomplete ? DATA_MISSING : null;
+}
+
+/** The traffic light in a few words, as the pill shows it and the screen
+ * reader hears it. */
+export function verdictText(state: VerdictState, incomplete = false): string {
   if (state === "pending") return "Vurderer risiko…";
-  if (state === "green") return `${LEVEL_TEXT.green.title} · ingen garanti`;
-  return LEVEL_TEXT[state].title;
+  return [LEVEL_TEXT[state].title, verdictGap(state, incomplete), verdictSuffix(state)]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function summarizeFinds(docs: readonly SpeciesDoc[], pin: [number, number]): FindsSummary {
@@ -121,8 +143,11 @@ export function splitText(finds: FindsSummary): string {
 /** The coast in one line (the sidebar shows it under the buttons; on a
  * phone the sheet's peek has no room, and the Risiko tab has it in full).
  * null: nothing to say (no coast data for the area). */
-export function coastText(coast: CoastState): string | null {
+export function coastText(coast: CoastState, away = false): string | null {
   if (coast === null) return null;
+  // the Risiko tab says the pin is not by the coast (riskpanel.ts
+  // inlandNotice): no peninsula or water named here as "Kysten"
+  if (away && typeof coast === "object") return NONE_TEXT;
   if (coast === "loading") return "Kysten: henter…";
   if (coast === "error") return "Kysten: kunne ikke hentes";
   const line = shoreLine(coast);
@@ -148,12 +173,19 @@ export class TapCard {
   private source: PinSource = { kind: "tap" };
   private place: NearestPlace | null = null;
   private verdict: VerdictState = "pending";
+  /** Green with some rules unchecked (verdict.ts). */
+  private incomplete = false;
   private finds: FindsSummary | "loading" | "error" = "loading";
   private coast: CoastState = "loading";
+  /** The pin is away from the coast (coast.ts awayFromCoast). */
+  private away = false;
   private focusText: string | null = null;
-  /** The level last announced for this pin, so a redraw is not repeated. */
-  private announcedLevel: Level | null = null;
+  /** The verdict last announced for this pin (verdictText), so a redraw is
+   * not repeated. */
+  private announcedVerdict: string | null = null;
   private placeAnnounced = false;
+  /** The place line last reported through hooks.onPlace. */
+  private reportedPlace: string | null = null;
   private queued: string[] = [];
   private announceTimer: number | undefined;
 
@@ -172,7 +204,7 @@ export class TapCard {
 
   constructor(
     private readonly root: HTMLElement,
-    hooks: TapCardHooks,
+    private readonly hooks: TapCardHooks,
   ) {
     root.classList.add("tapcard");
     // The card is not a live region itself (it redraws as answers arrive);
@@ -231,11 +263,14 @@ export class TapCard {
     this.source = source;
     this.place = null;
     this.verdict = "pending";
+    this.incomplete = false;
     this.finds = "loading";
     this.coast = "loading";
+    this.away = false;
     this.focusText = null;
-    this.announcedLevel = null;
+    this.announcedVerdict = null;
     this.placeAnnounced = false;
+    this.reportedPlace = null;
     // nothing said about the last pin may be read out after this one
     window.clearTimeout(this.announceTimer);
     this.queued = [];
@@ -265,15 +300,17 @@ export class TapCard {
     );
   }
 
-  setVerdict(pin: [number, number], state: VerdictState): void {
+  setVerdict(pin: [number, number], state: VerdictState, incomplete = false): void {
     if (!same(this.pin, pin)) return;
-    if (state !== this.verdict) {
+    if (state !== this.verdict || incomplete !== this.incomplete) {
       this.verdict = state;
+      this.incomplete = incomplete;
       this.render();
     }
-    if (state !== "pending" && state !== this.announcedLevel) {
-      this.announcedLevel = state;
-      this.announce(`Risiko ved nålen: ${verdictText(state)}.`);
+    const text = verdictText(state, incomplete);
+    if (state !== "pending" && text !== this.announcedVerdict) {
+      this.announcedVerdict = text;
+      this.announce(`Risiko ved nålen: ${text}.`);
     }
   }
 
@@ -283,9 +320,10 @@ export class TapCard {
     this.render();
   }
 
-  setCoast(pin: [number, number], coast: CoastState): void {
+  setCoast(pin: [number, number], coast: CoastState, away = false): void {
     if (!same(this.pin, pin)) return;
     this.coast = coast;
+    this.away = away;
     this.render();
   }
 
@@ -341,7 +379,7 @@ export class TapCard {
     const pin = this.pin;
     this.root.dataset.state = pin ? "pin" : "empty";
     this.actions.hidden = !pin;
-    const coast = pin ? coastText(this.coast) : null;
+    const coast = pin ? coastText(this.coast, this.away) : null;
     this.coastEl.hidden = coast === null;
     this.coastEl.textContent = coast ?? "";
     this.coastEl.dataset.state = typeof this.coast === "string" ? this.coast : "done";
@@ -350,7 +388,12 @@ export class TapCard {
       this.coordsEl.textContent = "";
       return;
     }
-    const line = this.focusText ?? this.placeLine();
+    const place = this.placeLine();
+    if (place !== this.reportedPlace) {
+      this.reportedPlace = place;
+      this.hooks.onPlace?.(pin, place, this.source);
+    }
+    const line = this.focusText ?? place;
     this.where.dataset.focus = String(this.focusText !== null);
     this.placeEl.textContent = line;
     const coords = coordsText(pin);
@@ -359,7 +402,17 @@ export class TapCard {
     this.where.title = coords;
 
     this.riskButton.dataset.level = this.verdict;
-    this.riskLabel.textContent = verdictText(this.verdict);
+    // the suffix does not break, so its dot starts the pill's last line
+    const suffix = verdictSuffix(this.verdict);
+    const gap = verdictGap(this.verdict, this.incomplete);
+    if (suffix && this.verdict !== "pending") {
+      this.riskLabel.replaceChildren(
+        `${LEVEL_TEXT[this.verdict].title} `,
+        ...(gap ? [el("span", "tapcard__no-guarantee", gap), " "] : []),
+        el("span", "tapcard__no-guarantee", suffix),
+      );
+    } else this.riskLabel.textContent = verdictText(this.verdict, this.incomplete);
+    this.riskButton.dataset.incomplete = String(gap !== null);
     this.riskButton.setAttribute("aria-busy", String(this.verdict === "pending"));
 
     this.findsLabel.textContent = findsText(this.finds);

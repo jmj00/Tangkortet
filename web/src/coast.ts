@@ -312,6 +312,38 @@ export function summarize(cells: readonly CoastCell[], pin: LonLat): CoastSummar
 
 export const NONE_TEXT = `Ingen kyst inden for ${COAST_RADIUS_M / 1000} km`;
 
+/** Said by the traffic light when the pin is away from the coast
+ * (awayFromCoast). Only where the pin is and what to do about it: nothing
+ * about the place itself. "Til vandkanten", not "ud til": the same line is
+ * said to a pin beyond the mapped sea, which has to move in, not out.
+ * New wording, shown with the "Foreløbig" badge until the expert has seen it. */
+export const AWAY_FROM_COAST_TEXT =
+  "Nålen ligger ikke ved kysten. Flyt den til vandkanten for at vurdere et sted, hvor der kan gro tang.";
+
+/** Whether the pin is clearly away from the coast: no coastline within
+ * COAST_RADIUS_M, no shore under the pin (a tidal flat or salt marsh, which
+ * summarize keeps), not inside a named water, and none of the 16 points
+ * 1 km round the pin in a mapped coastal water (live.ts querySeaDirections).
+ *
+ * Both answers are needed, since "no coastline within 1 km" is just as true
+ * out at sea, and that is told apart only by the points: all sea there, none
+ * inland. Two kinds of pin get the notice: one inland, and one far out at
+ * sea, beyond the coastal waters layer (it ends about 22 km out) and outside
+ * every named water, where the points are not in a mapped water either. The
+ * wording fits both. Anything unknown (no coast data for the area, an answer
+ * still out or failed) is false: the notice is said only when it is known.
+ * A pin on the water near the shore, on a beach or in a harbour has a
+ * coastline within 1 km, so it is never "away". */
+export function awayFromCoast(
+  coast: CoastSummary | null | "loading" | "error",
+  sea: readonly boolean[] | null,
+): boolean {
+  if (coast === null || typeof coast !== "object") return false;
+  if (coast.water !== null || coast.nearby.length > 0) return false;
+  if (coast.names?.water?.inside) return false;
+  return sea !== null && sea.length > 0 && !sea.some(Boolean);
+}
+
 /** One line for the pin's card: the water first, then up to `max` features.
  * "Vandet 40 m væk · Badebro 80 m · Sandstrand 150 m". */
 export function summaryLine(s: CoastSummary, max = 2): string {

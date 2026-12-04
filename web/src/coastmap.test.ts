@@ -66,6 +66,14 @@ describe("the coast line in the pin's card", () => {
       "Kysten: Vandet 40 m væk",
     );
   });
+
+  it("names no coast when the Risiko tab says the pin is not by one", () => {
+    // mid-Helgenæs: the names alone would give "Kysten: Helgenæs · halvø her"
+    const coast = { water: { distanceM: 40, inWater: false }, nearby: [] };
+    expect(coastText(coast, true)).toBe("Ingen kyst inden for 1 km");
+    expect(coastText("loading", true)).toBe("Kysten: henter…");
+    expect(coastText(null, true)).toBeNull();
+  });
 });
 
 describe("the decoded-cell cache", () => {

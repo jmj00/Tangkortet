@@ -409,6 +409,14 @@ button.primary {
   font-size: 0.88rem;
 }
 
+/* The disclaimer as one quiet line right under the verdict (riskpanel.ts),
+   so it is in view together with it after every landing. */
+.verdict__disclaimer {
+  margin: 0.5rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
 .verdict__light {
   flex: none;
   width: 1.6rem;
@@ -466,4 +474,22 @@ button.primary {
   .verdict__rules summary {
     padding-block: 0.6rem;
   }
+}
+
+/* A notice about the pin itself, inside the verdict card under the traffic
+   light and the safety line (riskpanel.ts inlandNotice), so those two stay
+   where they are when it arrives. Plain: not a warning and not a verdict. */
+.pin-notice {
+  margin: 0.55rem 0 0.2rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.pin-notice .badge {
+  white-space: nowrap;
 }

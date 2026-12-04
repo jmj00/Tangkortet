@@ -5,6 +5,7 @@
 // web/src/startstate.ts); the decisions are Tangkortet's.
 
 import type { HashState, Tab } from "./hash";
+import { LOCATION_DENIED_LEAD, LOCATION_ENABLE_HINT } from "./locate";
 import type { NavState, StartSnap } from "./nav";
 import { GROUP_PLURAL, GROUPS } from "./species";
 import { shownName, type SpeciesSummary } from "./types";
@@ -40,6 +41,25 @@ export function shouldShowStart(
  * as the screen's height in root ems. */
 export function compactSafety(heightPx: number, remPx: number): boolean {
   return heightPx < 520 || heightPx / remPx < 40;
+}
+
+// --- offline ------------------------------------------------------------------
+
+/** Said on the home view and over the map while the browser reports no
+ * connection. */
+export const OFFLINE_TEXT = "Du er offline – kortet og vurderingen kan mangle data.";
+/** Said on the home view when the app's data did not load although the
+ * browser is online; only loading the page again fetches it (main.ts), which
+ * the "Prøv igen" button after it does (start.ts). */
+export const DATA_FAILED_TEXT = "Data kunne ikke hentes – kortet og vurderingen kan mangle data.";
+export const DATA_RETRY_TEXT = "Prøv igen";
+
+/** The home view's line about the connection, or null when all is well.
+ * Offline comes first: it is also why the data failed, and it clears by
+ * itself when the connection is back. */
+export function connectionNotice(online: boolean, dataFailed: boolean): string | null {
+  if (!online) return OFFLINE_TEXT;
+  return dataFailed ? DATA_FAILED_TEXT : null;
 }
 
 // --- the ways in ------------------------------------------------------------
@@ -80,10 +100,21 @@ export type PlaceOption = "keep" | "locate" | "search" | "map";
  * search. With a pin already set, keeping it is offered before anything else.
  * The map is always there (a tap on it answers too).
  */
-export function placeOptions(flow: PlaceFlow, hasPin: boolean): PlaceOption[] {
-  const ways: PlaceOption[] =
-    flow === "risk" ? ["locate", "search", "map"] : ["search", "locate", "map"];
+export function placeOptions(
+  flow: PlaceFlow,
+  hasPin: boolean,
+  stance: LocateStance = "offer",
+): PlaceOption[] {
+  const ways: PlaceOption[] = locateLeads(flow, stance)
+    ? ["locate", "search", "map"]
+    : ["search", "locate", "map"];
   return hasPin ? ["keep", ...ways] : ways;
+}
+
+/** Whether "Brug min placering" is the step's first and primary answer: in
+ * "Kan jeg sanke her?", unless the browser has said it will refuse. */
+export function locateLeads(flow: PlaceFlow, stance: LocateStance = "offer"): boolean {
+  return flow === "risk" && stance === "offer";
 }
 
 /** Where focus goes when the place step opens: the heading (read first, then
@@ -98,6 +129,9 @@ export interface Place {
   label: string;
   /** How close to fly for a searched place. */
   zoom: number;
+  /** A spot without a name of its own (a remembered tap, lastplace.ts): the
+   * pin's card looks its place up, as for a tap on the map. */
+  lookup?: boolean;
 }
 
 /** Going into the main interface. `place` absent: the pin as it is. */
@@ -170,18 +204,34 @@ export function fromStartSnap(snap: Exclude<StartSnap, null>): {
 
 export type LocateResult = "ok" | "denied" | "unavailable";
 
-/** What the place step says when the position does not come. Each points at
- * the other ways to answer. */
+/** What is known, without asking, about the position: "denied" when the
+ * browser says the site may not have it (the Permissions API), else "offer". */
+export type LocateStance = "offer" | "denied";
+
+/** From the Permissions API's state for geolocation. Only a known refusal
+ * changes anything: "granted", "prompt", a browser without the API (null)
+ * and any state not known today all leave the place step as it is. */
+export function locateStance(permission: string | null | undefined): LocateStance {
+  return permission === "denied" ? "denied" : "offer";
+}
+
+/** Said under "Brug min placering" from the start when the browser has
+ * already refused: the same words as after a refused press (locate.ts). */
+export const LOCATE_DENIED_UPFRONT = `${LOCATION_DENIED_LEAD} ${LOCATION_ENABLE_HINT}.`;
+
+/** What the place step says when the position does not come: how to get it
+ * back (the main map's words, locate.ts), and the search as the next step.
+ * The map tap is the hint under the search field, always shown in this step. */
 export function locateMessage(
   result: Exclude<LocateResult, "ok"> | "slow",
   verb: "tryk" | "klik",
 ): string {
-  const others = `Søg en by eller en strand i stedet, eller zoom ind, og ${verb} på kysten.`;
+  const search = "søg efter et sted i stedet.";
   switch (result) {
     case "denied":
-      return `Placering er slået fra for siden. ${others}`;
+      return `${LOCATION_DENIED_LEAD} ${LOCATION_ENABLE_HINT} – eller ${search}`;
     case "unavailable":
-      return `Vi kunne ikke finde din placering. ${others}`;
+      return `Vi kunne ikke finde din placering. Tjek, at placering er slået til, og prøv igen – eller ${search}`;
     case "slow":
       return `Det tager længere end ventet. Søg en by eller en strand i stedet – eller zoom ind, og ${verb} på kysten.`;
   }
