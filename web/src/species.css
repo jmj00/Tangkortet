@@ -4,11 +4,7 @@
    specieslist / detail styles (624fb8b), adapted to seaweed. */
 
 .spp {
-  /* Algae group dots. Dark mode gets lighter tones so a dot keeps 3:1 against
-     the surface. The map keeps ALGAE_COLOR (layers.ts). */
-  --spp-brunalge: #8a5f1d;
-  --spp-rodalge: #b0405a;
-  --spp-gronalge: #3c8a3c;
+  /* The algae group colours (--spp-brunalge etc.) live in style.css. */
   --spp-radius: 10px;
   /* Must match .tab's padding (style.css): the sticky bar and the fade reach
      the scroller's edges through it. */
@@ -19,14 +15,6 @@
   line-height: 1.5;
 }
 
-@media (prefers-color-scheme: dark) {
-  .spp {
-    --spp-brunalge: #c99b57;
-    --spp-rodalge: #e4849c;
-    --spp-gronalge: #74c274;
-  }
-}
-
 .spp p {
   margin: 0;
 }
@@ -35,23 +23,40 @@
   font-style: italic;
 }
 
+/* The algae group mark: a small square tag with the group letter (B, R, G),
+   not a round dot, so it never reads as a traffic light or a risk marker and
+   does not rest on colour alone. Where it is too small for a letter
+   (start.css), the square shape still sets it apart. */
 .spp-dot {
   flex: none;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.2rem;
   background: var(--muted);
+  color: var(--spp-on-group);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.spp-dot::after {
+  content: var(--spp-letter, "");
 }
 
 .spp-dot[data-group="brunalge"] {
+  --spp-letter: "B";
   background: var(--spp-brunalge);
 }
 
 .spp-dot[data-group="rødalge"] {
+  --spp-letter: "R";
   background: var(--spp-rodalge);
 }
 
 .spp-dot[data-group="grønalge"] {
+  --spp-letter: "G";
   background: var(--spp-gronalge);
 }
 
@@ -66,7 +71,6 @@
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 600;
-  font-style: normal;
   line-height: 1.4;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -588,11 +592,6 @@
   gap: 0 0.45rem;
   font-size: 0.9rem;
   color: var(--muted);
-}
-
-.spp-subtitle .spp-dot {
-  width: 0.6rem;
-  height: 0.6rem;
 }
 
 .spp-tags {
@@ -1245,14 +1244,15 @@
   height: 2.75rem;
 }
 
-/* the algae group, as a small dot on the corner of the photo */
+/* the algae group, as its lettered tag on the corner of the photo */
 .spp-row__media .spp-dot {
   position: absolute;
   z-index: 2;
-  right: -0.2rem;
-  bottom: -0.2rem;
-  width: 0.75rem;
-  height: 0.75rem;
+  right: -0.25rem;
+  bottom: -0.25rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  font-size: 0.62rem;
   box-shadow: 0 0 0 2px var(--surface);
 }
 

@@ -45,22 +45,10 @@
 }
 
 #start {
-  /* The algae group dots (.spp-dot), as species.css sets them on .spp. */
-  --spp-brunalge: #8a5f1d;
-  --spp-rodalge: #b0405a;
-  --spp-gronalge: #3c8a3c;
   position: absolute;
   inset: 0;
   z-index: 6; /* over the sheet (3), the map status (4) and the search (5) */
   pointer-events: none; /* only the sheet takes input; the band is map */
-}
-
-@media (prefers-color-scheme: dark) {
-  #start {
-    --spp-brunalge: #c99b57;
-    --spp-rodalge: #e4849c;
-    --spp-gronalge: #74c274;
-  }
 }
 
 /* What the start screen covers is hidden as well as inert (start.ts). */
@@ -333,7 +321,7 @@
   stroke-linejoin: round;
 }
 
-/* three colour dots: the groups of the species list */
+/* three group tags: the groups of the species list (too small for letters) */
 .flow__icon--dots {
   display: flex;
   justify-content: center;
@@ -343,6 +331,8 @@
 .flow__icon--dots .spp-dot {
   width: 0.55rem;
   height: 0.55rem;
+  border-radius: 0.12rem;
+  font-size: 0;
 }
 
 .flow__icon--dots .spp-dot:nth-child(2) {

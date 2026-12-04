@@ -9,20 +9,28 @@ import { GROUPS, type GroupKey } from "./risk";
 import type { Attachment, SpeciesDoc } from "./types";
 import { ATTACHMENTS, shownName } from "./types";
 
+/** The algae groups' colours. Muted tones that hint at the botanical names
+ * (olive-brown, wine red, moss green) without reading as the risk traffic light:
+ * none sits near its red, yellow or green, nor near the amber of "foreløbig"
+ * (0.075 or more from each in OKLab, layers.test.ts). The green is a dark,
+ * dull moss, CIEDE2000 15 or more from both the "Grøn" verdict and the teal
+ * of the pin and the accent. The group never rests on colour alone: its marks
+ * in the lists carry the group's letter (species.css). Each colour reaches
+ * 3:1 on the muted water (#b6cacf), which a washed-up ring (no halo) needs.
+ * The same values as --spp-* in style.css. */
 export const ALGAE_COLOR: Record<string, string> = {
-  brunalge: "#8a5f1d",
-  rødalge: "#b0405a",
-  // darker than the list's dot would need: a washed-up find is a ring with
-  // no halo, and it must reach 3:1 on the muted water (#b6cacf)
-  grønalge: "#2e7a2e",
+  brunalge: "#635535",
+  rødalge: "#7a1752",
+  grønalge: "#2b4a1f",
 };
 
-/** The same groups lighter, for the dark basemap: a ring in the light-theme
- * colour all but disappears on dark land. */
+/** The same groups lighter, for the dark basemap (a ring in the light-theme
+ * colour all but disappears on dark land): 3:1 or more on the dark water
+ * (#3a4e54) and land. */
 export const ALGAE_COLOR_DARK: Record<string, string> = {
-  brunalge: "#d3a35a",
-  rødalge: "#ec8aa0",
-  grønalge: "#79c779",
+  brunalge: "#b7ab8a",
+  rødalge: "#e89fbe",
+  grønalge: "#a6cf94",
 };
 
 const ACCENT = { light: "#1f6f78", dark: "#7cc4cc" };
