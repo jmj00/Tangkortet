@@ -49,9 +49,10 @@ export function compactSafety(heightPx: number, remPx: number): boolean {
  * connection. */
 export const OFFLINE_TEXT = "Du er offline – kortet og vurderingen kan mangle data.";
 /** Said on the home view when the app's data did not load although the
- * browser is online; only loading the page again fetches it (main.ts). */
-export const DATA_FAILED_TEXT =
-  "Data kunne ikke hentes – kortet og vurderingen kan mangle data. Genindlæs siden for at prøve igen.";
+ * browser is online; only loading the page again fetches it (main.ts), which
+ * the "Prøv igen" button after it does (start.ts). */
+export const DATA_FAILED_TEXT = "Data kunne ikke hentes – kortet og vurderingen kan mangle data.";
+export const DATA_RETRY_TEXT = "Prøv igen";
 
 /** The home view's line about the connection, or null when all is well.
  * Offline comes first: it is also why the data failed, and it clears by

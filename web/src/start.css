@@ -198,6 +198,39 @@
   display: none;
 }
 
+/* The home view says it (above), at every width: the line over the map
+   beside the layer would say the same thing a second time. */
+#app[data-start="home"] #map-offline {
+  display: none;
+}
+
+/* "Prøv igen" after "Data kunne ikke hentes": loads the page again. */
+.start__retry {
+  margin: -0.1rem 0 -0.1rem 0.5rem;
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  /* a finger's target without a taller line: the tap area reaches past it */
+  .start__retry {
+    position: relative;
+  }
+
+  .start__retry::after {
+    position: absolute;
+    inset: -0.6rem -0.4rem;
+    content: "";
+  }
+}
+
 .start__offline:not([hidden]) + .start__flows {
   margin-top: 0.5rem;
 }
@@ -497,6 +530,18 @@
   .start__offline:not([hidden]) ~ .start__skip,
   #app[data-lastplace] .start__skip {
     margin-top: 0.15rem;
+  }
+
+  /* a return visit with the line (start.ts sets data-notice): the card and
+     the line each take a row, so the intro under the heading steps aside
+     (still read out) and "Gå til kortet" stays in view */
+  #app[data-lastplace] #start[data-notice] .start__intro {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* offline the map beside the layer may be blank: no invitation to click it */
@@ -1215,7 +1260,7 @@
     visibility: hidden;
   }
 
-  /* The layer covers the map and says "offline" itself (.start__offline). */
+  /* The layer covers the map (the home view says "offline" itself). */
   #app[data-start] #map-offline {
     display: none;
   }

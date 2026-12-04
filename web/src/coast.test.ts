@@ -353,7 +353,7 @@ describe("awayFromCoast (the inland notice)", () => {
 
   it("says where the pin is, and nothing about the place", () => {
     expect(AWAY_FROM_COAST_TEXT).toBe(
-      "Nålen ligger ikke ved kysten. Flyt nålen ud til vandkanten for at vurdere et sted, hvor der kan gro tang.",
+      "Nålen ligger ikke ved kysten. Flyt den til vandkanten for at vurdere et sted, hvor der kan gro tang.",
     );
     expect(AWAY_FROM_COAST_TEXT).not.toMatch(/sikker|ufarlig|tryg|risiko|grøn/i);
   });

@@ -40,6 +40,8 @@ import { thumbBox } from "./thumb";
 import {
   compactSafety,
   connectionNotice,
+  DATA_FAILED_TEXT,
+  DATA_RETRY_TEXT,
   entryStep,
   escapeFrom,
   fromStartSnap,
@@ -202,7 +204,16 @@ export function initStart(deps: StartDeps): StartScreen {
   function showConnection(): void {
     const text = connectionNotice(navigator.onLine !== false, dataFailed);
     offlineLine.hidden = text === null;
-    if (offlineLine.textContent !== (text ?? "")) offlineLine.textContent = text ?? "";
+    root.toggleAttribute("data-notice", text !== null);
+    if (offlineLine.dataset.text === (text ?? "")) return;
+    offlineLine.dataset.text = text ?? "";
+    offlineLine.textContent = text ?? "";
+    // the data comes only with the page: trying again is loading it again
+    if (text === DATA_FAILED_TEXT) {
+      const retry = h("button", { type: "button", class: "start__retry" }, DATA_RETRY_TEXT);
+      retry.addEventListener("click", () => location.reload());
+      offlineLine.append(" ", retry);
+    }
   }
   window.addEventListener("online", showConnection);
   window.addEventListener("offline", showConnection);

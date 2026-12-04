@@ -135,8 +135,11 @@ export function splitText(finds: FindsSummary): string {
 /** The coast in one line (the sidebar shows it under the buttons; on a
  * phone the sheet's peek has no room, and the Risiko tab has it in full).
  * null: nothing to say (no coast data for the area). */
-export function coastText(coast: CoastState): string | null {
+export function coastText(coast: CoastState, away = false): string | null {
   if (coast === null) return null;
+  // the Risiko tab says the pin is not by the coast (riskpanel.ts
+  // inlandNotice): no peninsula or water named here as "Kysten"
+  if (away && typeof coast === "object") return NONE_TEXT;
   if (coast === "loading") return "Kysten: henter…";
   if (coast === "error") return "Kysten: kunne ikke hentes";
   const line = shoreLine(coast);
@@ -164,6 +167,8 @@ export class TapCard {
   private verdict: VerdictState = "pending";
   private finds: FindsSummary | "loading" | "error" = "loading";
   private coast: CoastState = "loading";
+  /** The pin is away from the coast (coast.ts awayFromCoast). */
+  private away = false;
   private focusText: string | null = null;
   /** The level last announced for this pin, so a redraw is not repeated. */
   private announcedLevel: Level | null = null;
@@ -249,6 +254,7 @@ export class TapCard {
     this.verdict = "pending";
     this.finds = "loading";
     this.coast = "loading";
+    this.away = false;
     this.focusText = null;
     this.announcedLevel = null;
     this.placeAnnounced = false;
@@ -300,9 +306,10 @@ export class TapCard {
     this.render();
   }
 
-  setCoast(pin: [number, number], coast: CoastState): void {
+  setCoast(pin: [number, number], coast: CoastState, away = false): void {
     if (!same(this.pin, pin)) return;
     this.coast = coast;
+    this.away = away;
     this.render();
   }
 
@@ -358,7 +365,7 @@ export class TapCard {
     const pin = this.pin;
     this.root.dataset.state = pin ? "pin" : "empty";
     this.actions.hidden = !pin;
-    const coast = pin ? coastText(this.coast) : null;
+    const coast = pin ? coastText(this.coast, this.away) : null;
     this.coastEl.hidden = coast === null;
     this.coastEl.textContent = coast ?? "";
     this.coastEl.dataset.state = typeof this.coast === "string" ? this.coast : "done";

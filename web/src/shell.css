@@ -354,13 +354,16 @@
 
 /* Offline: a small line over the (possibly blank) map, under where a
    message (#map-status) opens. Always rendered, so the text is announced
-   when it arrives; shown only while #app has data-offline (main.ts). */
+   when it arrives; shown only while #app has data-offline (main.ts).
+   Clear of the map's buttons on the right at every width: the column in the
+   sidebar layout, and on a phone the round buttons that ride the sheet's
+   edge, which large text brings up beside the line. */
 #map-offline {
   position: absolute;
   z-index: 3;
   top: calc(max(var(--shell-top), var(--map-inset-top)) + 0.25rem);
   left: calc(var(--map-inset-left) + max(0.75rem, env(safe-area-inset-left)));
-  right: max(0.75rem, env(safe-area-inset-right));
+  right: calc(var(--ctrl-column) + env(safe-area-inset-right));
   width: fit-content;
   max-width: 24rem;
   margin: 0 auto;

@@ -7,6 +7,7 @@ import {
   compactSafety,
   connectionNotice,
   DATA_FAILED_TEXT,
+  DATA_RETRY_TEXT,
   OFFLINE_TEXT,
   escapeFrom,
   fromStartSnap,
@@ -256,7 +257,11 @@ describe("connectionNotice", () => {
 
   it("back online, a failed load is still said, with the way out", () => {
     expect(connectionNotice(true, true)).toBe(DATA_FAILED_TEXT);
-    expect(DATA_FAILED_TEXT).toContain("Genindlæs siden");
+    expect(DATA_FAILED_TEXT).toBe(
+      "Data kunne ikke hentes – kortet og vurderingen kan mangle data.",
+    );
+    // the way out is the button after it (start.ts)
+    expect(DATA_RETRY_TEXT).toBe("Prøv igen");
   });
 
   it("never calls what is shown complete", () => {

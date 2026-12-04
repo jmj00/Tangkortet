@@ -476,10 +476,11 @@ button.primary {
   }
 }
 
-/* A notice about the pin itself, above the traffic light (riskpanel.ts
-   inlandNotice): plain, not a warning and not part of the verdict. */
+/* A notice about the pin itself, inside the verdict card under the traffic
+   light and the safety line (riskpanel.ts inlandNotice), so those two stay
+   where they are when it arrives. Plain: not a warning and not a verdict. */
 .pin-notice {
-  margin: 0.2rem 0 0.6rem;
+  margin: 0.55rem 0 0.2rem;
   padding: 0.5rem 0.7rem;
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);

@@ -83,8 +83,10 @@ export interface RiskPanelHooks {
    * until its inputs have answered); the pin's card (tapcard.ts) shows it. */
   onVerdict?(pin: [number, number], level: Level | "pending"): void;
   /** "Kysten her" for `pin` as it arrives (null: no coast data for this
-   * area); the pin's card shows a line of it. */
-  onCoast?(pin: [number, number], coast: CoastState): void;
+   * area); the pin's card shows a line of it. `away`: the pin is away from
+   * the coast (coast.ts awayFromCoast), known once the sea query has
+   * answered too. */
+  onCoast?(pin: [number, number], coast: CoastState, away: boolean): void;
   /** The pin's header as the user sees it ("Ved Tuse Næs"): among places
    * about as near, the place card it names comes first. */
   pinHeader?(): string | null;
@@ -174,7 +176,9 @@ export class RiskPanel {
       .then((sea) => {
         if (!signal.aborted) {
           this.sea = sea;
-          this.render(); // the inland notice does not wait for the wind
+          // the inland notice does not wait for the wind
+          if (awayFromCoast(this.coast, sea)) this.hooks.onCoast?.(pin, this.coast, true);
+          this.render();
         }
         return fetchWind(pin, signal, sea ? onshoreFrom(sea) : undefined);
       })
@@ -206,7 +210,7 @@ export class RiskPanel {
     const set = (state: CoastState): void => {
       if (signal.aborted) return;
       this.coast = state;
-      this.hooks.onCoast?.(pin, state);
+      this.hooks.onCoast?.(pin, state, awayFromCoast(state, this.sea));
       this.render();
     };
     set("loading");
@@ -281,11 +285,9 @@ export class RiskPanel {
     // goes to the new card.
     const keepFocus = this.focusCoast || document.activeElement?.closest?.("#coast-card") != null;
     if (this.focusCoast && this.coast !== "loading") this.focusCoast = false;
-    const inland = this.inlandNotice();
     this.root.replaceChildren(
-      // read before the traffic light, which it puts in its place
-      ...(inland ? [inland] : []),
-      // the safety line is inside the verdict card, so it is in view with it
+      // the safety line is inside the verdict card, so it is in view with it;
+      // so is the inland notice, under it
       this.verdictCard(),
       ...(coast ? [coast] : []),
       this.rainCard(),
@@ -368,6 +370,7 @@ export class RiskPanel {
         { class: "verdict verdict--pending" },
         h("p", {}, "Vurderer…"),
         verdictDisclaimer(),
+        this.inlandNotice(),
       );
     }
     const soil = this.soil as LiveResult<SoilSite> | "error";
@@ -391,6 +394,7 @@ export class RiskPanel {
         h("div", {}, h("h3", {}, text.title), h("p", {}, text.text)),
       ),
       verdictDisclaimer(),
+      this.inlandNotice(),
       verdict.reasons.length
         ? h(
             "ul",
@@ -447,8 +451,10 @@ export class RiskPanel {
     );
   }
 
-  /** The pin is inland (coast.ts awayFromCoast): said right above the
-   * traffic light, which is worked out as for any pin and is not changed by
+  /** The pin is away from the coast (coast.ts awayFromCoast): said inside
+   * the verdict card, under the traffic light and the safety line, so neither
+   * moves when the notice arrives after them (it waits for the sea query).
+   * The traffic light is worked out as for any pin and is not changed by
    * this. A notice about where the pin is, never about the place. */
   private inlandNotice(): HTMLElement | null {
     if (!awayFromCoast(this.coast, this.sea)) return null;

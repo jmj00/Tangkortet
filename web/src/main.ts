@@ -370,7 +370,7 @@ manifestReady
         void flyTo([item.lon, item.lat], 15);
       },
       onVerdict: (p, level) => tapCard.setVerdict(p, level),
-      onCoast: (p, coast) => tapCard.setCoast(p, coast),
+      onCoast: (p, coast, away) => tapCard.setCoast(p, coast, away),
       pinHeader: () => tapCard.placeLabel(),
     });
     if (pin) applyPin(pin);
