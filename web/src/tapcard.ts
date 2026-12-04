@@ -20,7 +20,7 @@ import { onNamedLand, seaName, shoreLine } from "./names";
 import { findsNear, NEAR_PIN_M } from "./species";
 import type { SpeciesDoc } from "./types";
 import type { CoastState } from "./riskpanel";
-import { LEVEL_TEXT, type Level } from "./verdict";
+import { DATA_MISSING, LEVEL_TEXT, type Level } from "./verdict";
 
 export type VerdictState = Level | "pending";
 
@@ -79,12 +79,20 @@ export function verdictSuffix(state: VerdictState): string | null {
   return state === "green" || state === "yellow" ? NO_GUARANTEE : null;
 }
 
+/** What a green that stands with some rules unchecked (verdict.ts
+ * `incomplete`) says before "ingen garanti": it is never shown as a plain
+ * green. Only green can be incomplete. */
+export function verdictGap(state: VerdictState, incomplete: boolean): string | null {
+  return state === "green" && incomplete ? DATA_MISSING : null;
+}
+
 /** The traffic light in a few words, as the pill shows it and the screen
  * reader hears it. */
-export function verdictText(state: VerdictState): string {
+export function verdictText(state: VerdictState, incomplete = false): string {
   if (state === "pending") return "Vurderer risiko…";
-  const suffix = verdictSuffix(state);
-  return suffix ? `${LEVEL_TEXT[state].title} ${suffix}` : LEVEL_TEXT[state].title;
+  return [LEVEL_TEXT[state].title, verdictGap(state, incomplete), verdictSuffix(state)]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function summarizeFinds(docs: readonly SpeciesDoc[], pin: [number, number]): FindsSummary {
@@ -165,13 +173,16 @@ export class TapCard {
   private source: PinSource = { kind: "tap" };
   private place: NearestPlace | null = null;
   private verdict: VerdictState = "pending";
+  /** Green with some rules unchecked (verdict.ts). */
+  private incomplete = false;
   private finds: FindsSummary | "loading" | "error" = "loading";
   private coast: CoastState = "loading";
   /** The pin is away from the coast (coast.ts awayFromCoast). */
   private away = false;
   private focusText: string | null = null;
-  /** The level last announced for this pin, so a redraw is not repeated. */
-  private announcedLevel: Level | null = null;
+  /** The verdict last announced for this pin (verdictText), so a redraw is
+   * not repeated. */
+  private announcedVerdict: string | null = null;
   private placeAnnounced = false;
   /** The place line last reported through hooks.onPlace. */
   private reportedPlace: string | null = null;
@@ -252,11 +263,12 @@ export class TapCard {
     this.source = source;
     this.place = null;
     this.verdict = "pending";
+    this.incomplete = false;
     this.finds = "loading";
     this.coast = "loading";
     this.away = false;
     this.focusText = null;
-    this.announcedLevel = null;
+    this.announcedVerdict = null;
     this.placeAnnounced = false;
     this.reportedPlace = null;
     // nothing said about the last pin may be read out after this one
@@ -288,15 +300,17 @@ export class TapCard {
     );
   }
 
-  setVerdict(pin: [number, number], state: VerdictState): void {
+  setVerdict(pin: [number, number], state: VerdictState, incomplete = false): void {
     if (!same(this.pin, pin)) return;
-    if (state !== this.verdict) {
+    if (state !== this.verdict || incomplete !== this.incomplete) {
       this.verdict = state;
+      this.incomplete = incomplete;
       this.render();
     }
-    if (state !== "pending" && state !== this.announcedLevel) {
-      this.announcedLevel = state;
-      this.announce(`Risiko ved nålen: ${verdictText(state)}.`);
+    const text = verdictText(state, incomplete);
+    if (state !== "pending" && text !== this.announcedVerdict) {
+      this.announcedVerdict = text;
+      this.announce(`Risiko ved nålen: ${text}.`);
     }
   }
 
@@ -390,12 +404,15 @@ export class TapCard {
     this.riskButton.dataset.level = this.verdict;
     // the suffix does not break, so its dot starts the pill's last line
     const suffix = verdictSuffix(this.verdict);
+    const gap = verdictGap(this.verdict, this.incomplete);
     if (suffix && this.verdict !== "pending") {
       this.riskLabel.replaceChildren(
         `${LEVEL_TEXT[this.verdict].title} `,
+        ...(gap ? [el("span", "tapcard__no-guarantee", gap), " "] : []),
         el("span", "tapcard__no-guarantee", suffix),
       );
-    } else this.riskLabel.textContent = verdictText(this.verdict);
+    } else this.riskLabel.textContent = verdictText(this.verdict, this.incomplete);
+    this.riskButton.dataset.incomplete = String(gap !== null);
     this.riskButton.setAttribute("aria-busy", String(this.verdict === "pending"));
 
     this.findsLabel.textContent = findsText(this.finds);

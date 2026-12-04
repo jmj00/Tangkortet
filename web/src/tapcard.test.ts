@@ -10,6 +10,7 @@ import {
   placeText,
   splitText,
   summarizeFinds,
+  verdictGap,
   verdictSuffix,
   verdictText,
 } from "./tapcard";
@@ -48,6 +49,25 @@ describe("the pin's card", () => {
     expect(verdictSuffix("red")).toBeNull();
     expect(verdictSuffix("unknown")).toBeNull();
     expect(verdictSuffix("pending")).toBeNull();
+  });
+
+  it("never shows a green with rules unchecked as a plain green", () => {
+    expect(verdictText("green", true)).toBe(
+      "Grøn – få kendte risikokilder · data mangler · ingen garanti",
+    );
+    expect(verdictGap("green", true)).toBe("· data mangler");
+    expect(verdictGap("green", false)).toBeNull();
+    expect(verdictText("green", false)).toBe(verdictText("green"));
+  });
+
+  it("marks only green: the other levels read the same with rules unchecked", () => {
+    expect(verdictText("red", true)).toBe("Rød – høj risiko");
+    expect(verdictText("yellow", true)).toBe("Gul – vær opmærksom · ingen garanti");
+    expect(verdictText("unknown", true)).toBe("Kan ikke vurderes");
+    // still loading is not "data mangler"
+    expect(verdictText("pending", true)).toBe("Vurderer risiko…");
+    for (const s of ["red", "yellow", "unknown", "pending"] as const)
+      expect(verdictGap(s, true)).toBeNull();
   });
 
   it("counts species near the pin, split so the parts add up", () => {

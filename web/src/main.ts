@@ -369,7 +369,7 @@ manifestReady
         tapCard.setFocus(`${item.title} – ${formatDistance(item.distanceM)} fra nålen`);
         void flyTo([item.lon, item.lat], 15);
       },
-      onVerdict: (p, level) => tapCard.setVerdict(p, level),
+      onVerdict: (p, level, incomplete) => tapCard.setVerdict(p, level, incomplete),
       onCoast: (p, coast, away) => tapCard.setCoast(p, coast, away),
       pinHeader: () => tapCard.placeLabel(),
     });
